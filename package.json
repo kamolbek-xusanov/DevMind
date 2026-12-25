@@ -1,0 +1,25 @@
+{
+  "name": "devmind",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DevMind - Telegram programming quiz bot",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/seeds/seed.js",
+    "db:check": "node src/seeds/verify.js",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "categories:open": "node src/seeds/openCategories.js",
+    "questions:report": "node src/seeds/report.js",
+    "bot:setup": "node src/bot/setupProfile.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "grammy": "^1.48.0",
+    "mongoose": "^9.13.6"
+  }
+}

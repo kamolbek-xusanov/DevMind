@@ -1,0 +1,42 @@
+// Loyiha bo'ylab ishlatiladigan o'zgarmas qiymatlar.
+// Sehrli raqamlar va matnlarni kodning turli joyiga sochib yubormaslik uchun.
+
+module.exports = Object.freeze({
+  // Har bir savolda aynan shuncha variant bo'ladi
+  OPTIONS_COUNT: 4,
+
+  // Bitta testdagi savollar soni
+  TEST_SIZE: 20,
+
+  SESSION_STATUS: Object.freeze({
+    IN_PROGRESS: 'in_progress',
+    COMPLETED: 'completed',
+  }),
+
+  SESSION_TYPE: Object.freeze({
+    PRACTICE: 'practice',
+    DAILY: 'daily',
+  }),
+
+  // Kundalik test har kuni shu daqiqada boshlanadi (06:00, config.timezone bo'yicha).
+  // "Test kuni" ham shu vaqtda almashadi: 05:59 hali kechagi kunga tegishli.
+  DAILY_START_MINUTE: 6 * 60,
+  // Server 06:00 da o'chiq bo'lsa, xabar shu muddat ichida kechikib yuboriladi (22:00 gacha)
+  DAILY_WINDOW_MINUTES: 16 * 60,
+
+  // Bilim darajasi shu sondan kam javobda hisoblanmaydi, ko'pi bilan oxirgi 100 javob olinadi
+  LEVEL_MIN_ANSWERS: 20,
+  LEVEL_MAX_ANSWERS: 100,
+
+  // Savol qiyinligi: 1 — oson, 2 — o'rta, 3 — qiyin
+  DIFFICULTY_LEVELS: Object.freeze([1, 2, 3]),
+
+  QUESTION_STATUS: Object.freeze({
+    DRAFT: 'draft', // tayyorlanmoqda, testlarga qo'shilmaydi
+    ACTIVE: 'active', // testlarda ishlatiladi
+    ARCHIVED: 'archived', // eskirgan, lekin tarix buzilmasligi uchun o'chirilmaydi
+  }),
+
+  // slug: faqat kichik lotin harflari, raqamlar va tire. Masalan: "git-github"
+  SLUG_REGEX: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+});

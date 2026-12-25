@@ -1,0 +1,303 @@
+// Test oqimi: savol -> javob -> izoh -> keyingi savol -> natija.
+const service = require('../../services/testService');
+const { prepareTest, getTestableCategories } = require('../../services/selectionService');
+const config = require('../../config/env');
+const { dailySlot } = require('../../utils/time');
+const format = require('../formatter');
+const keyboards = require('../keyboards');
+const logger = require('../../utils/logger');
+const { TEST_SIZE, SESSION_STATUS } = require('../../config/constants');
+
+const STALE = "Bu tugma eskirgan. «Bilimni tekshirish» orqali davom eting.";
+
+// Bot o'chiq turganda bosilgan tugmaga Telegram javob qabul qilmasligi mumkin.
+// Bu asosiy ishni to'xtatmasligi kerak.
+const ack = (ctx, options) =>
+  ctx.answerCallbackQuery(options).catch((err) => logger.warn('Callback javobi yuborilmadi:', err.message));
+
+const alert = (ctx, text) => ack(ctx, { text, show_alert: true });
+
+// Tugmalarni olib tashlash ixtiyoriy bezak: xato bo'lsa e'tibor bermaymiz
+const removeButtons = (ctx) => ctx.editMessageReplyMarkup().catch(() => {});
+
+const send = (api, chatId, text, reply_markup) =>
+  api.sendMessage(chatId, text, { parse_mode: 'HTML', reply_markup });
+
+async function sendQuestion(api, chatId, session, note) {
+  const message = await send(api, chatId, format.formatQuestion(session, note), keyboards.answerKeyboard(session));
+  await service.setMessage(session, message.message_id);
+}
+
+// feedbackPending faqat izohning HAMMA qismi yuborilgandan keyin false bo'ladi.
+// Yuborishda xato bo'lsa, true holida qoladi va keyin qayta yuboriladi.
+async function sendFeedback(api, chatId, session) {
+  const parts = format.formatFeedback(session);
+  let message;
+  for (let i = 0; i < parts.length; i++) {
+    const markup = i === parts.length - 1 ? keyboards.nextKeyboard(session) : undefined;
+    message = await send(api, chatId, parts[i], markup);
+  }
+  await service.setMessage(session, message.message_id, { feedbackPending: false });
+}
+
+// Joriy holatga qarab izohni yoki savolni yuboradi
+const showCurrent = (api, chatId, session) =>
+  session.items[session.currentIndex].selectedIndex === null
+    ? sendQuestion(api, chatId, session)
+    : sendFeedback(api, chatId, session);
+
+// Oxirgi savolga to'g'ri javob berilgan bo'lsa, uning izohi natija bilan birga keladi
+function sendResult(api, chatId, session) {
+  const last = session.items.at(-1);
+  const result = format.formatResult(service.summarize(session));
+  const text = last.isCorrect ? `${format.formatCorrectNote(last)}\n\n———\n\n${result}` : result;
+  return send(api, chatId, text, keyboards.mainMenu);
+}
+
+// Natijani band qiladi, yuboradi va "yetkazildi" deb belgilaydi.
+// Yuborishda xato bo'lsa, resultPending true holida qoladi.
+async function deliverResult(api, chatId, userId, sessionId) {
+  const session = await service.claimResult(userId, sessionId);
+  if (!session) return false;
+  try {
+    await sendResult(api, chatId, session);
+  } catch (err) {
+    await service.releaseResult(sessionId);
+    throw err;
+  }
+  await service.markResultSent(sessionId);
+  return true;
+}
+
+// Bot ishga tushganda (filtrsiz) yoki user qayta kirganda yetib bormagan natijalarni yuboradi
+async function deliverPendingResults(api, filter) {
+  for (const session of await service.getPendingResults(filter)) {
+    if (!session.user) continue;
+    try {
+      await deliverResult(api, session.user.telegramId, session.user._id, session._id);
+    } catch (err) {
+      logger.error(`Natija yuborilmadi (sessiya ${session._id}):`, err.message);
+    }
+  }
+}
+
+// Tugallanmagan test bor: faqat "Davom ettirish" ko'rsatiladi
+async function showOpenSession(ctx, session) {
+  // Izoh yetib bormagan bo'lsa, darhol ko'rsatamiz
+  if (session.feedbackPending) return sendFeedback(ctx.api, ctx.chat.id, session);
+  await service.suspendTest(ctx.user._id, session._id);
+  const answered = session.items.filter((i) => i.selectedIndex !== null).length;
+  return send(
+    ctx.api,
+    ctx.chat.id,
+    `Sizda tugallanmagan test bor: <b>${answered}/${session.items.length}</b> ta savolga javob bergansiz. Avval uni davom ettiring.`,
+    keyboards.resumeKeyboard(session)
+  );
+}
+
+// Hamma test shu yerdan boshlanadi (mashq ham, kundalik ham)
+async function beginTest(ctx, categories, dayKey) {
+  await deliverPendingResults(ctx.api, { user: ctx.user._id });
+  const result = await service.startTest(ctx.user._id, categories, dayKey);
+
+  switch (result.type) {
+    case 'open':
+      return showOpenSession(ctx, result.session);
+    case 'daily_exists':
+      return send(ctx.api, ctx.chat.id, dailyDoneText(result.session), keyboards.mainMenu);
+    case 'no_categories':
+      return send(ctx.api, ctx.chat.id, `Avval yo'nalish tanlang: <b>${keyboards.MENU.SETTINGS}</b> → <b>Yo'nalishlarni tanlash</b>.`, keyboards.mainMenu);
+    case 'not_enough':
+      return send(
+        ctx.api,
+        ctx.chat.id,
+        `Test uchun kamida ${TEST_SIZE} ta faol savol kerak.\nTanlangan yo'nalishlarda ${result.available} ta bor, yana <b>${result.missing} ta</b> yetishmayapti.`,
+        keyboards.mainMenu
+      );
+    default:
+      return sendQuestion(ctx.api, ctx.chat.id, result.session);
+  }
+}
+
+function dailyDoneText(session) {
+  const { correct, total, percent } = service.summarize(session);
+  return `Bugungi kundalik testni bajardingiz: <b>${correct}/${total}</b> (${percent}%).\nKeyingisi ertaga soat 06:00 da ochiladi. Hozircha «${keyboards.MENU.PRACTICE}» bo'limida mashq qilishingiz mumkin.`;
+}
+
+// Tanlangan yo'nalishlar bo'yicha mashq testi
+const handleStartTest = async (ctx) => beginTest(ctx, await prepareTest(ctx.user));
+
+// "Kundalik test"
+const handleDaily = async (ctx) =>
+  beginTest(ctx, await prepareTest(ctx.user), dailySlot(new Date(), config.timezone).dayKey);
+
+// "Bilimni tekshirish": yo'nalish tanlash oynasi (ochiq test bo'lsa, faqat davom ettirish)
+async function showPractice(ctx) {
+  await deliverPendingResults(ctx.api, { user: ctx.user._id });
+  const open = await service.getOpenSession(ctx.user._id);
+  if (open) return showOpenSession(ctx, open);
+  const categories = await getTestableCategories();
+  if (categories.length === 0) return send(ctx.api, ctx.chat.id, "Hozircha testga tayyor yo'nalish yo'q.", keyboards.mainMenu);
+  return send(
+    ctx.api,
+    ctx.chat.id,
+    `<b>Bilimni tekshirish</b>\nTestda ${TEST_SIZE} ta savol bor. Qaysi yo'nalishdan boshlaymiz?`,
+    keyboards.practiceKeyboard(categories, ctx.user.selectedCategories.length > 0)
+  );
+}
+
+// 06:00 dagi xabar (scheduler chaqiradi)
+const sendDailyInvite = (api, user, open) =>
+  send(
+    api,
+    user.telegramId,
+    open
+      ? `<b>Kundalik test tayyor</b>\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin kundalik test ochiladi.`
+      : `<b>Kundalik test tayyor</b>\nBugungi ${TEST_SIZE} ta savol sizni kutyapti.`,
+    keyboards.dailyKeyboard(Boolean(open))
+  );
+
+// Bot ishga tushganda (filtrsiz) yoki /start da (bitta user) yetib bormagan izohlarni yuboradi.
+// Bazaga javob qayta yozilmaydi.
+async function deliverPendingFeedback(api, filter) {
+  for (const session of await service.getPendingFeedback(filter)) {
+    if (!session.user) continue;
+    try {
+      await sendFeedback(api, session.user.telegramId, { ...session, user: session.user._id });
+    } catch (err) {
+      // Bitta foydalanuvchidagi xato (masalan, bot bloklangan) qolganlarni to'xtatmaydi
+      logger.error(`Izoh yuborilmadi (sessiya ${session._id}):`, err.message);
+    }
+  }
+}
+
+// Har bir tugma uchun umumiy tekshiruv: sessiya shu userniki va tugma eskirmaganmi
+async function loadFresh(ctx) {
+  const session = await service.getSession(ctx.user._id, ctx.match[1]);
+  if (!session) return alert(ctx, 'Bu test topilmadi.').then(() => null);
+  if (session.status !== SESSION_STATUS.IN_PROGRESS) {
+    await alert(ctx, 'Bu test tugagan.');
+    return null;
+  }
+  if (session.isPaused) {
+    await alert(ctx, "Test to'xtatilgan. «Davom ettirish» tugmasini bosing.");
+    return null;
+  }
+  const index = Number(ctx.match[2]);
+  if (session.currentIndex !== index) {
+    await alert(ctx, STALE);
+    return null;
+  }
+  // Javob saqlangan, lekin izoh yetib bormagan: qayta yuboramiz
+  if (session.feedbackPending) {
+    await ack(ctx, { text: 'Javobingiz saqlangan.' });
+    await sendFeedback(ctx.api, ctx.chat.id, session);
+    return null;
+  }
+  if (session.messageId !== ctx.callbackQuery.message?.message_id) {
+    await alert(ctx, STALE);
+    return null;
+  }
+  return { session, index };
+}
+
+function registerTestHandlers(bot) {
+  bot.callbackQuery('daily:start', async (ctx) => {
+    await ack(ctx);
+    await handleDaily(ctx);
+  });
+
+  bot.callbackQuery('pr:menu', async (ctx) => {
+    await ack(ctx);
+    await showPractice(ctx);
+  });
+
+  bot.callbackQuery(/^pr:(all|[a-f0-9]{24})$/, async (ctx) => {
+    await ack(ctx);
+    if (ctx.match[1] === 'all') return handleStartTest(ctx);
+    const category = (await getTestableCategories()).find((c) => String(c._id) === ctx.match[1]);
+    if (!category) return showPractice(ctx); // yo'nalish yopilgan: yangi ro'yxat
+    return beginTest(ctx, [category]);
+  });
+
+  bot.callbackQuery(/^t:a:([a-f0-9]{24}):(\d{1,2}):([0-3])$/, async (ctx) => {
+    const fresh = await loadFresh(ctx);
+    if (!fresh) return;
+
+    const { session, index } = fresh;
+    const updated = await service.recordAnswer(ctx.user._id, session._id, index, Number(ctx.match[3]), session.messageId);
+    if (!updated) return alert(ctx, 'Bu savolga javob allaqachon yozilgan.');
+
+    // To'g'ri javob: eski savol o'chadi, yangisi avtomatik keladi
+    const item = updated.items[index];
+    if (item.isCorrect) {
+      const next = await service.goNext(ctx.user._id, session._id, index, session.messageId);
+      if (next) {
+        await ack(ctx, { text: "To'g'ri" });
+        await ctx.deleteMessage().catch(() => removeButtons(ctx));
+        if (next.status === SESSION_STATUS.COMPLETED) {
+          return deliverResult(ctx.api, ctx.chat.id, ctx.user._id, next._id);
+        }
+        return sendQuestion(ctx.api, ctx.chat.id, next, format.formatCorrectNote(item));
+      }
+    }
+
+    await ack(ctx, { text: 'Javob saqlandi' });
+    await removeButtons(ctx);
+    await sendFeedback(ctx.api, ctx.chat.id, updated);
+  });
+
+  bot.callbackQuery(/^t:n:([a-f0-9]{24}):(\d{1,2})$/, async (ctx) => {
+    // Test tugagan, lekin natija yetib bormagan bo'lsa, qayta ko'rsatamiz
+    const existing = await service.getSession(ctx.user._id, ctx.match[1]);
+    if (existing?.status === SESSION_STATUS.COMPLETED) {
+      if (!existing.resultPending) return alert(ctx, 'Natija allaqachon yuborilgan.');
+      await ack(ctx);
+      return deliverResult(ctx.api, ctx.chat.id, ctx.user._id, existing._id);
+    }
+
+    const fresh = await loadFresh(ctx);
+    if (!fresh) return;
+
+    const updated = await service.goNext(ctx.user._id, fresh.session._id, fresh.index, fresh.session.messageId);
+    if (!updated) return alert(ctx, STALE);
+
+    await ack(ctx);
+    await removeButtons(ctx);
+    if (updated.status === SESSION_STATUS.COMPLETED) {
+      return deliverResult(ctx.api, ctx.chat.id, ctx.user._id, updated._id);
+    }
+    return sendQuestion(ctx.api, ctx.chat.id, updated);
+  });
+
+  bot.callbackQuery(/^t:p:([a-f0-9]{24}):(\d{1,2})$/, async (ctx) => {
+    const fresh = await loadFresh(ctx);
+    if (!fresh) return;
+
+    const paused = await service.pauseTest(ctx.user._id, fresh.session._id, fresh.index, fresh.session.messageId);
+    if (!paused) return alert(ctx, STALE);
+
+    await ack(ctx, { text: "Test to'xtatildi" });
+    await removeButtons(ctx);
+    await send(ctx.api, ctx.chat.id, "Test to'xtatildi. Javoblaringiz saqlandi.", keyboards.resumeKeyboard(paused));
+  });
+
+  bot.callbackQuery(/^t:r:([a-f0-9]{24})$/, async (ctx) => {
+    const session = await service.resumeTest(ctx.user._id, ctx.match[1]);
+    if (!session) return alert(ctx, "Bu tugma eskirgan. Savol ko'rinmasa, «Bilimni tekshirish» ni bosing.");
+
+    await ack(ctx);
+    await removeButtons(ctx);
+    await showCurrent(ctx.api, ctx.chat.id, session);
+  });
+}
+
+module.exports = {
+  registerTestHandlers,
+  handleStartTest,
+  handleDaily,
+  showPractice,
+  sendDailyInvite,
+  deliverPendingFeedback,
+  deliverPendingResults,
+};

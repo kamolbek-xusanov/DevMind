@@ -1,0 +1,11 @@
+// Barcha modellarni bir joydan olish uchun.
+const User = require('./User');
+const Category = require('./Category');
+const Topic = require('./Topic');
+const Question = require('./Question');
+const TestSession = require('./TestSession');
+const DailyDelivery = require('./DailyDelivery');
+const JobRun = require('./JobRun');
+const ProcessedUpdate = require('./ProcessedUpdate');
+
+module.exports = { User, Category, Topic, Question, TestSession, DailyDelivery, JobRun, ProcessedUpdate };

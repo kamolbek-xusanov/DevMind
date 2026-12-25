@@ -1,0 +1,28 @@
+# Render Blueprint. Maxfiy qiymatlar (sync: false) Render panelida kiritiladi.
+services:
+  - type: web
+    name: devmind-bot
+    runtime: node
+    region: frankfurt
+    # "free" rejim 15 daqiqa so'rovsiz qolsa uxlaydi va 06:00 xabari kechikadi yoki ketmaydi
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: BOT_MODE
+        value: webhook
+      - key: TIMEZONE
+        value: Asia/Tashkent
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: BOT_TOKEN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
