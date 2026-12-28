@@ -1,12 +1,14 @@
 // Test oqimi: savol -> javob -> izoh -> keyingi savol -> natija.
 const service = require('../../services/testService');
+const { getLevel } = require('../../services/statsService');
+const showCategoryPicker = require('./picker');
 const { prepareTest, getTestableCategories } = require('../../services/selectionService');
 const config = require('../../config/env');
 const { dailySlot } = require('../../utils/time');
 const format = require('../formatter');
 const keyboards = require('../keyboards');
 const logger = require('../../utils/logger');
-const { TEST_SIZE, SESSION_STATUS } = require('../../config/constants');
+const { TEST_SIZE, SESSION_STATUS, SESSION_TYPE } = require('../../config/constants');
 
 const STALE = "Bu tugma eskirgan. «Bilimni tekshirish» orqali davom eting.";
 
@@ -47,9 +49,9 @@ const showCurrent = (api, chatId, session) =>
     : sendFeedback(api, chatId, session);
 
 // Oxirgi savolga to'g'ri javob berilgan bo'lsa, uning izohi natija bilan birga keladi
-function sendResult(api, chatId, session) {
+async function sendResult(api, chatId, session) {
   const last = session.items.at(-1);
-  const result = format.formatResult(service.summarize(session));
+  const result = format.formatResult(service.summarize(session), await getLevel(session.user));
   const text = last.isCorrect ? `${format.formatCorrectNote(last)}\n\n———\n\n${result}` : result;
   return send(api, chatId, text, keyboards.mainMenu);
 }
@@ -106,7 +108,7 @@ async function beginTest(ctx, categories, dayKey) {
     case 'daily_exists':
       return send(ctx.api, ctx.chat.id, dailyDoneText(result.session), keyboards.mainMenu);
     case 'no_categories':
-      return send(ctx.api, ctx.chat.id, `Avval yo'nalish tanlang: <b>${keyboards.MENU.SETTINGS}</b> → <b>Yo'nalishlarni tanlash</b>.`, keyboards.mainMenu);
+      return showCategoryPicker(ctx, "<b>Avval yo'nalish tanlang</b>");
     case 'not_enough':
       return send(
         ctx.api,
@@ -115,7 +117,12 @@ async function beginTest(ctx, categories, dayKey) {
         keyboards.mainMenu
       );
     default:
-      return sendQuestion(ctx.api, ctx.chat.id, result.session);
+      return sendQuestion(
+        ctx.api,
+        ctx.chat.id,
+        result.session,
+        result.session.type === SESSION_TYPE.PLACEMENT ? format.PLACEMENT_NOTE : undefined
+      );
   }
 }
 
@@ -146,16 +153,9 @@ async function showPractice(ctx) {
   );
 }
 
-// 06:00 dagi xabar (scheduler chaqiradi)
-const sendDailyInvite = (api, user, open) =>
-  send(
-    api,
-    user.telegramId,
-    open
-      ? `<b>Kundalik test tayyor</b>\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin kundalik test ochiladi.`
-      : `<b>Kundalik test tayyor</b>\nBugungi ${TEST_SIZE} ta savol sizni kutyapti.`,
-    keyboards.dailyKeyboard(Boolean(open))
-  );
+// 06:00 dagi xabar (scheduler chaqiradi). info: dailyService.getInviteInfo natijasi
+const sendDailyInvite = (api, user, info) =>
+  send(api, user.telegramId, format.formatInvite(user, info), keyboards.dailyKeyboard(info));
 
 // Bot ishga tushganda (filtrsiz) yoki /start da (bitta user) yetib bormagan izohlarni yuboradi.
 // Bazaga javob qayta yozilmaydi.

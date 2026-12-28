@@ -8,7 +8,7 @@ const { User, JobRun, DailyDelivery } = require('../models');
 const { TEST_SIZE, DAILY_WINDOW_MINUTES, SESSION_STATUS } = require('../config/constants');
 const { dailySlot } = require('../utils/time');
 const { countQuestions } = require('./selectionService');
-const { getDailySession, getOpenSession } = require('./testService');
+const { getDailySession, getOpenSession, summarize } = require('./testService');
 const { setBlocked } = require('./userService');
 const logger = require('../utils/logger');
 
@@ -80,9 +80,27 @@ async function handleSendError(user, dayKey, err) {
   return DailyDelivery.updateOne({ user: user._id, dayKey }, { $set: { reason: 'unknown' } });
 }
 
+// Xabar matni uchun kerakli ma'lumot: ochiq test, tanlov yetarlimi, kechagi natija
+async function getInviteInfo(userId, slot, hasQuestions) {
+  const yesterdayKey = dailySlot(new Date(slot.startedAt.getTime() - 60 * 60 * 1000), slot.timezone).dayKey;
+  const [open, yesterday] = await Promise.all([getOpenSession(userId), getDailySession(userId, yesterdayKey)]);
+  return {
+    open: Boolean(open),
+    needsCategories: !hasQuestions,
+    dayKey: slot.dayKey,
+    yesterday: yesterday?.status === SESSION_STATUS.COMPLETED ? summarize(yesterday) : null,
+  };
+}
+
+// Bitta foydalanuvchi uchun hozirgi xabar ma'lumoti (admin panelidagi sinov xabari)
+async function previewInvite(user, timezone) {
+  const slot = { ...dailySlot(new Date(), timezone), timezone };
+  return getInviteInfo(user._id, slot, (await countQuestions(user.selectedCategories)) >= TEST_SIZE);
+}
+
 /**
  * Bugungi xabarlarni yuboradi. Istalgancha marta chaqirish xavfsiz.
- * @param {(user, openSession) => Promise} send  bitta foydalanuvchiga xabar yuboradi
+ * @param {(user, info) => Promise} send  bitta foydalanuvchiga xabar yuboradi
  * @returns {Promise<null | {dayKey, sent: number, completed: boolean}>} null: hozir ish yo'q
  */
 async function runDaily({ send, now = new Date(), timezone, shouldStop = () => false }) {
@@ -96,14 +114,14 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop = () => f
   let sent = 0;
   let renewedAt = Date.now();
   const enough = new Map(); // yo'nalishlar to'plami -> savol yetarlimi
-  // Bugun 06:00 dan keyin ro'yxatdan o'tganlar xabarni ertadan oladi
+  // Bugun 06:00 dan keyin ro'yxatdan o'tganlar xabarni ertadan oladi.
+  // Yo'nalish tanlamaganlarga ham yuboriladi: xabardagi tugma tanlash oynasini ochadi.
   const users = User.find({
     dailyEnabled: { $ne: false },
     isBlocked: { $ne: true },
-    'selectedCategories.0': { $exists: true },
     createdAt: { $lt: startedAt },
   })
-    .select('telegramId selectedCategories')
+    .select('telegramId firstName selectedCategories')
     .lean()
     .cursor();
 
@@ -114,18 +132,18 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop = () => f
       renewedAt = Date.now();
     }
 
-    const key = user.selectedCategories.map(String).sort().join();
-    if (!enough.has(key)) enough.set(key, (await countQuestions(user.selectedCategories)) >= TEST_SIZE);
-    if (!enough.get(key)) continue;
+    const selected = user.selectedCategories || [];
+    const key = selected.map(String).sort().join();
+    if (!enough.has(key)) enough.set(key, (await countQuestions(selected)) >= TEST_SIZE);
     if (!(await claimDelivery(user._id, dayKey))) continue;
 
     if ((await getDailySession(user._id, dayKey))?.status === SESSION_STATUS.COMPLETED) {
       await finishDelivery(user._id, dayKey, 'skipped', { reason: 'done' });
       continue;
     }
-    const open = await getOpenSession(user._id);
+    const info = await getInviteInfo(user._id, { dayKey, startedAt, timezone }, enough.get(key));
     try {
-      await send(user, open);
+      await send(user, info);
     } catch (err) {
       await handleSendError(user, dayKey, err);
       continue;
@@ -144,4 +162,4 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop = () => f
   return { dayKey, sent, completed };
 }
 
-module.exports = { runDaily, claimDelivery };
+module.exports = { runDaily, previewInvite, claimDelivery };

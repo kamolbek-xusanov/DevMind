@@ -1,8 +1,7 @@
 // Savol, izoh va natijani Telegram HTML formatiga o'tkazadi.
 const { escapeHtml } = require('../utils/html');
-const { levelOf } = require('../utils/level');
 const { formatDate } = require('../utils/time');
-const { SESSION_TYPE } = require('../config/constants');
+const { SESSION_TYPE, TEST_SIZE } = require('../config/constants');
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const LIMIT = 4096; // Telegram bitta xabar chegarasi
@@ -65,21 +64,40 @@ function formatFeedback(session) {
   ]);
 }
 
-function formatResult({ type, total, correct, percent, mistakes }) {
-  const kind = type === SESSION_TYPE.DAILY ? 'Kundalik test' : 'Bilimni tekshirish';
+const PLACEMENT_NOTE =
+  `<b>Avval bilimingizni aniqlaymiz</b>\n${TEST_SIZE} ta savol: osondan qiyinga. ` +
+  "Bilmaganingizda taxmin qilmang, aks holda daraja noto'g'ri chiqadi. Keyingi testlar shu natijaga moslanadi.";
+
+const KINDS = {
+  [SESSION_TYPE.DAILY]: 'Kundalik test',
+  [SESSION_TYPE.PLACEMENT]: "Boshlang'ich test",
+};
+
+const categoryLevels = (categories) =>
+  categories
+    .map((c) => `${escapeHtml(c.name)}: ${c.level ? `<b>${c.level}</b>, ` : ''}${c.correct}/${c.answered} to'g'ri`)
+    .join('\n');
+
+// level: statsService.getLevel natijasi (shu testdan keyingi umumiy daraja)
+function formatResult({ type, total, correct, percent, mistakes }, level) {
+  const kind = KINDS[type] || 'Bilimni tekshirish';
   let text =
     `<b>Test tugadi</b>\n${kind}\n\n` +
     `Jami savollar: ${total}\nTo'g'ri: <b>${correct}/${total}</b> (${percent}%)\nXato: ${total - correct}\n` +
-    `Shu testdagi daraja: <b>${levelOf(percent)}</b>`;
+    `Bilim darajangiz: <b>${level.level}</b> (${level.score}/100)`;
+  if (type === SESSION_TYPE.PLACEMENT) {
+    text += `\n\n<b>Yo'nalishlar:</b>\n${categoryLevels(level.categories)}\n\nEndi savollar shu darajaga qarab tanlanadi. Darajangiz o'zgarsa, savollar ham o'zgaradi.`;
+  }
   if (mistakes.length) {
     text += `\n\n<b>Qayta o'rganish kerak:</b>\n${mistakes.map(([name, n]) => `• ${escapeHtml(name)}: ${n} ta xato`).join('\n')}`;
   } else {
-    text += "\n\nXato yo'q. Keyingi testda boshqa savollar chiqadi.";
+    text += "\n\nXato yo'q.";
   }
   return text;
 }
 
-const typeName = (type) => (type === SESSION_TYPE.DAILY ? 'Kundalik' : 'Mashq');
+const TYPE_NAMES = { [SESSION_TYPE.DAILY]: 'Kundalik', [SESSION_TYPE.PLACEMENT]: "Boshlang'ich" };
+const typeName = (type) => TYPE_NAMES[type] || 'Mashq';
 
 // "Mening natijalarim"
 function formatResults(user, stats, daily, timezone) {
@@ -116,15 +134,13 @@ function formatMistakes(items) {
 }
 
 // "Mening bilim darajam"
-function formatLevel({ answered, missing, percent, level, categories, weak }) {
+function formatLevel({ answered, missing, score, level, categories, weak }) {
   if (answered === 0) return "<b>Bilim darajangiz</b>\n\nHali ma'lumot yo'q. Darajani aniqlash uchun bitta test yeching.";
   let text = '<b>Bilim darajangiz</b>\n\n';
   text += level
-    ? `Umumiy daraja: <b>${level}</b> (${percent}%)\nOxirgi ${answered} ta javob bo'yicha. Qiyin savollar ko'proq ball beradi.`
+    ? `Umumiy daraja: <b>${level}</b> (${score}/100)\nBall oxirgi javoblardan hisoblanadi. Qiyin savollar ko'proq ball beradi. Testdagi savollar shu darajaga moslanadi.`
     : `Darajani aniqlash uchun yana ${missing} ta savolga javob bering.`;
-  text += `\n\n<b>Yo'nalishlar bo'yicha:</b>\n${categories
-    .map((c) => `${escapeHtml(c.name)}: ${c.correct}/${c.answered} (${c.percent}%)`)
-    .join('\n')}`;
+  text += `\n\n<b>Yo'nalishlar bo'yicha:</b>\n${categoryLevels(categories)}`;
   if (weak.length) {
     text += `\n\n<b>Ko'proq e'tibor bering:</b>\n${weak
       .map((t) => `• ${escapeHtml(t.category)}: ${escapeHtml(t.topic)} (${t.percent}%)`)
@@ -133,7 +149,33 @@ function formatLevel({ answered, missing, percent, level, categories, weak }) {
   return text;
 }
 
+// 06:00 dagi xabar. Har kuni boshqa jumla: bir xil matn tez ko'nikma bo'lib, o'qilmay qoladi.
+const INVITES = [
+  "Kunni 20 ta savol bilan boshlang. O'rtacha 10 daqiqa ketadi.",
+  'Kecha bilganingiz bugun ham esingizdami? Tekshirib ko\'ring.',
+  'Har kuni bitta test: bir oyda 600 ta savol.',
+  "Bugun qaysi mavzuda xato qilasiz? Bilishning yo'li bitta.",
+  "Ish boshlanishidan oldin bilimingizni sinab oling.",
+  'Bugungi savollar darajangizga qarab tanlanadi.',
+  "Bitta testni o'tkazib yubormaslik osonroq, ertaga ikkitasini yechishdan ko'ra.",
+];
+
+/**
+ * @param {{ open: boolean, needsCategories: boolean, dayKey: string, yesterday: null | {correct, total} }} info
+ */
+function formatInvite(user, { open, needsCategories, dayKey, yesterday }) {
+  const name = escapeHtml(user.firstName || "do'st");
+  const title = `<b>Xayrli tong, ${name}! Kundalik test vaqti keldi.</b>`;
+  if (open) return `${title}\n\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin bugungi test ochiladi.`;
+  if (needsCategories) return `${title}\n\nTest boshlanishi uchun yo'nalish tanlang. Tugmani bosing.`;
+  const day = Math.floor(Date.parse(dayKey) / 86400000);
+  const last = yesterday ? `\nKechagi natijangiz: <b>${yesterday.correct}/${yesterday.total}</b>.` : '';
+  return `${title}\n\n${INVITES[day % INVITES.length]}${last}`;
+}
+
 module.exports = {
+  PLACEMENT_NOTE,
+  formatInvite,
   LETTERS,
   rich,
   visibleLength,

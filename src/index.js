@@ -45,7 +45,7 @@ async function main() {
   const bot = createBot();
   const scheduler = createScheduler({
     timezone: config.timezone,
-    send: (user, open) => sendDailyInvite(bot.api, user, open),
+    send: (user, info) => sendDailyInvite(bot.api, user, info),
   });
   let server = null;
   let healthServer = null;

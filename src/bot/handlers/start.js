@@ -1,6 +1,7 @@
 const { mainMenu } = require('../keyboards');
 const showCategoryPicker = require('./picker');
 const { deliverPendingFeedback, deliverPendingResults } = require('./test');
+const { isPlaced } = require('../../services/statsService');
 const { escapeHtml } = require('../../utils/html');
 
 function registerStartHandler(bot) {
@@ -13,7 +14,9 @@ function registerStartHandler(bot) {
       `• Har kuni soat 06:00 da 20 ta savollik kundalik test.\n` +
       `• Har javobdan keyin izoh: nima uchun to'g'ri yoki noto'g'ri.\n` +
       `• Bilim darajangiz va e'tibor talab qiladigan mavzular.\n\n` +
-      `Boshlash uchun yo'nalishlaringizni tanlang.`;
+      ((await isPlaced(ctx.user._id))
+        ? `Yo'nalishlaringizni istalgan paytda o'zgartirishingiz mumkin.`
+        : `<b>Birinchi qadam:</b> yo'nalishlaringizni tanlang va 20 ta savollik boshlang'ich testni yeching. Keyingi savollar shu natijaga moslanadi.`);
 
     if (ctx.isAdmin) {
       text += `\n\nSiz <b>admin</b> sifatida tanildingiz: /admin`;

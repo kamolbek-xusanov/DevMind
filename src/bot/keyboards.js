@@ -41,7 +41,7 @@ function grid(keyboard, buttons) {
 function categoryKeyboard(categories, selectedIds) {
   const selected = new Set(selectedIds.map(String));
   const buttons = categories.map((c) => [`${selected.has(String(c._id)) ? '✅ ' : ''}${c.name}`, `cat:toggle:${c._id}`]);
-  return grid(new InlineKeyboard(), buttons).text(...HOME);
+  return grid(new InlineKeyboard(), buttons).text('Tayyor, testni boshlash', 'pr:all').row().text(...HOME);
 }
 
 // "Bilimni tekshirish": tanlangan yo'nalishlar bo'yicha yoki bitta yo'nalishdan
@@ -66,8 +66,8 @@ const resultsKeyboard = (hasMistakes) => {
 const levelKeyboard = () => new InlineKeyboard().text('Bilimni tekshirish', 'pr:menu').row().text(...HOME);
 
 // 06:00 dagi xabar tugmasi. Tugallanmagan test bo'lsa, avval u davom ettiriladi.
-const dailyKeyboard = (hasOpen) =>
-  new InlineKeyboard().text(hasOpen ? 'Davom ettirish' : 'Kundalik testni boshlash', 'daily:start');
+const dailyKeyboard = ({ open, needsCategories }) =>
+  new InlineKeyboard().text(open ? 'Davom ettirish' : needsCategories ? "Yo'nalish tanlash" : 'Kundalik testni boshlash', 'daily:start');
 
 const ADMIN_VIEWS = [
   ['Foydalanuvchilar', 'users'],
@@ -77,7 +77,8 @@ const ADMIN_VIEWS = [
   ['Tizim holati', 'system'],
 ];
 
-const adminKeyboard = () => grid(new InlineKeyboard(), ADMIN_VIEWS.map(([text, view]) => [text, `ad:v:${view}`]));
+const adminKeyboard = () =>
+  grid(new InlineKeyboard(), ADMIN_VIEWS.map(([text, view]) => [text, `ad:v:${view}`])).text("06:00 xabarini o'zimga yuborish", 'ad:invite');
 
 const adminBackKeyboard = (view) => new InlineKeyboard().text('Yangilash', `ad:v:${view}`).text('Orqaga', 'ad:v:home');
 

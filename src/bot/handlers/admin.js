@@ -6,6 +6,8 @@ const config = require('../../config/env');
 const { recentErrors } = require('../../utils/logger');
 const { formatDateTime } = require('../../utils/time');
 const { escapeHtml } = require('../../utils/html');
+const { previewInvite } = require('../../services/dailyService');
+const { sendDailyInvite } = require('./test');
 
 const VIEWS = {
   async home() {
@@ -88,6 +90,12 @@ function registerAdminHandlers(bot) {
   admin.callbackQuery(/^ad:v:(home|users|questions|categories|tests|system)$/, async (ctx) => {
     await ctx.answerCallbackQuery().catch(() => {});
     await editView(ctx, ctx.match[1]);
+  });
+
+  // 06:00 ni kutmasdan tekshirish: aynan o'sha xabar faqat shu adminga keladi. Bugungi yuborishga ta'sir qilmaydi
+  admin.callbackQuery('ad:invite', async (ctx) => {
+    await ctx.answerCallbackQuery({ text: 'Yuborildi' }).catch(() => {});
+    await sendDailyInvite(ctx.api, ctx.user, await previewInvite(ctx.user, config.timezone));
   });
 
   // Oxirgi raqam — kerakli holat: takroriy bosish yo'nalishni qayta yopib-ochib yubormaydi

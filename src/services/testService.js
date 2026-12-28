@@ -1,6 +1,9 @@
 // Test mantig'i. Har bir so'rov sessiya _id VA user _id bilan cheklanadi,
 // shuning uchun bir foydalanuvchi boshqasining testiga ta'sir qila olmaydi.
 const { Question, Topic, TestSession } = require('../models');
+const { getHistory, readAbility } = require('./statsService');
+const { pickQuestions } = require('./pickService');
+const { mixFor, EQUAL_MIX } = require('../utils/ability');
 const { TEST_SIZE, QUESTION_STATUS, SESSION_STATUS, SESSION_TYPE } = require('../config/constants');
 
 const { IN_PROGRESS, COMPLETED } = SESSION_STATUS;
@@ -11,54 +14,16 @@ const getDailySession = (userId, dayKey) => TestSession.findOne({ user: userId, 
 
 const getSession = (userId, sessionId) => TestSession.findOne({ _id: sessionId, user: userId }).lean();
 
-// Fisher-Yates aralashtirish
-function shuffle(list) {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+// Tarix -> questionId: { count: necha marta chiqqan, last: oxirgi testning vaqti, isCorrect: oxirgi javob }
+function readUsage(history) {
+  const usage = new Map();
+  for (const h of history) {
+    const id = String(h.question);
+    const seen = usage.get(id);
+    if (seen) seen.count++;
+    else usage.set(id, { count: 1, last: h.testAt.getTime(), isCorrect: h.isCorrect === true }); // ro'yxatda yangisi oldin
   }
-  return a;
-}
-
-// questionId -> { count: necha marta ishlatilgan, last: oxirgi marta qachon }
-async function getUsage(userId) {
-  const rows = await TestSession.aggregate([
-    { $match: { user: userId } },
-    { $unwind: '$items' },
-    { $group: { _id: '$items.question', count: { $sum: 1 }, last: { $max: '$createdAt' } } },
-  ]);
-  return new Map(rows.map((r) => [String(r._id), { count: r.count, last: r.last.getTime() }]));
-}
-
-// 1) kam ishlatilgani oldin, 2) teng bo'lsa eskiroq ishlatilgani oldin,
-// 3) bir xil "yangilik" darajasidagilar orasida avval yo'nalishlar, keyin mavzular teng taqsimlanadi.
-function pickQuestions(candidates, usage, size) {
-  const rank = (q) => usage.get(String(q._id)) || { count: 0, last: 0 };
-  const sorted = shuffle(candidates).sort((a, b) => rank(a).count - rank(b).count || rank(a).last - rank(b).last);
-
-  const picked = [];
-  const taken = new Map(); // yo'nalish yoki mavzu _id -> shu testga nechta olingan
-  const load = (ref) => taken.get(String(ref._id)) || 0;
-  const less = (a, b) => load(a.category) - load(b.category) || load(a.topic) - load(b.topic);
-
-  let start = 0;
-  while (picked.length < size && start < sorted.length) {
-    const { count, last } = rank(sorted[start]);
-    let end = start;
-    while (end < sorted.length && rank(sorted[end]).count === count && rank(sorted[end]).last === last) end++;
-
-    const tier = sorted.slice(start, end);
-    while (picked.length < size && tier.length > 0) {
-      let best = 0;
-      for (let i = 1; i < tier.length; i++) if (less(tier[i], tier[best]) < 0) best = i;
-      const [q] = tier.splice(best, 1);
-      picked.push(q);
-      for (const ref of [q.category, q.topic]) taken.set(String(ref._id), load(ref) + 1);
-    }
-    start = end;
-  }
-  return shuffle(picked);
+  return usage;
 }
 
 const toItem = (q) => ({
@@ -74,6 +39,8 @@ const toItem = (q) => ({
 });
 
 /**
+ * Daraja hali noma'lum bo'lsa, qaysi tugma bosilganidan qat'i nazar boshlang'ich test yaratiladi:
+ * unda oson, o'rta va qiyin savollar teng. Keyingi testlar har bir yo'nalishdagi darajaga moslanadi.
  * @param {import('mongoose').Types.ObjectId} userId
  * @param {object[]} categories  tanlangan va faol yo'nalishlar
  * @param {string} [dayKey]    berilsa, shu kunning kundalik testi yaratiladi
@@ -101,13 +68,17 @@ async function startTest(userId, categories, dayKey) {
     return { type: 'not_enough', available: candidates.length, missing: TEST_SIZE - candidates.length };
   }
 
-  const items = pickQuestions(candidates, await getUsage(userId), TEST_SIZE).map(toItem);
+  const history = await getHistory(userId);
+  const { isPlaced, score, scoreOf } = readAbility(history);
+  const mixOf = (category) => (isPlaced ? mixFor(scoreOf(category) ?? score) : EQUAL_MIX);
+  const items = pickQuestions(candidates, readUsage(history), TEST_SIZE, mixOf).map(toItem);
+  if (!isPlaced) items.sort((a, b) => a.difficulty - b.difficulty); // osondan qiyinga
 
   try {
     const session = await TestSession.create({
       user: userId,
       items,
-      ...(dayKey && { type: SESSION_TYPE.DAILY, dayKey }),
+      ...(!isPlaced ? { type: SESSION_TYPE.PLACEMENT } : dayKey && { type: SESSION_TYPE.DAILY, dayKey }),
     });
     return { type: 'started', session: session.toObject() };
   } catch (err) {
@@ -262,7 +233,6 @@ module.exports = {
   getOpenSession,
   getDailySession,
   getSession,
-  pickQuestions,
   startTest,
   recordAnswer,
   goNext,

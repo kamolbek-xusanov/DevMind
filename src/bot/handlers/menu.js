@@ -14,7 +14,7 @@ const HELP =
   `<b>${MENU.DAILY}</b>: har kuni 20 ta savol. Yangi test soat 06:00 da ochiladi (Toshkent vaqti).\n` +
   `<b>${MENU.PRACTICE}</b>: istalgan paytda bitta yo'nalish yoki tanlanganlar bo'yicha test.\n` +
   `<b>${MENU.RESULTS}</b>: testlar tarixi, aniqlik va oxirgi xatolar.\n` +
-  `<b>${MENU.LEVEL}</b>: yo'nalishlar bo'yicha natija va zaif mavzular.\n` +
+  `<b>${MENU.LEVEL}</b>: yo'nalishlar bo'yicha daraja va zaif mavzular. Birinchi test darajani aniqlaydi, keyingilari shu darajaga moslanadi.\n` +
   `<b>${MENU.SETTINGS}</b>: yo'nalishlar va kundalik xabar.\n\n` +
   "Testni «Pauza» bilan to'xtatishingiz mumkin. Javoblar saqlanadi, tugallanmagan test esa qolgan joyidan davom etadi. " +
   "Yangi test faqat oldingisi tugagach boshlanadi.\n\n" +
@@ -69,7 +69,7 @@ function registerMenuHandlers(bot) {
   }
 
   bot.hears(OLD_MENU.TEST, handleStartTest);
-  bot.hears(OLD_MENU.CATEGORIES, showCategoryPicker);
+  bot.hears(OLD_MENU.CATEGORIES, (ctx) => showCategoryPicker(ctx));
   bot.hears(OLD_MENU.MISTAKES, showMistakes);
 
   bot.callbackQuery('nav:home', onPress(showMenu));

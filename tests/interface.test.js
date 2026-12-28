@@ -72,16 +72,17 @@ describe('interfeys', () => {
     const a = await h.addCategory('a', 20);
     const b = await h.addCategory('b', 20);
     await h.addCategory('kam', 5);
-    await h.createUser(1, [a]);
+    const old = await h.place(await h.createUser(1, [a]), a);
     const t = h.makeBot();
     await t.text(1, MENU.PRACTICE);
     const menu = t.last(1);
     assert.deepEqual(menu.data, ['pr:all', `pr:${a._id}`, `pr:${b._id}`, 'nav:home']); // savoli kam yo'nalish yo'q
     await h.Category.updateOne({ _id: b._id }, { isActive: false });
     await t.press(1, `pr:${b._id}`, menu.id);
-    assert.equal(await h.TestSession.countDocuments(), 0);
+    assert.equal(await h.TestSession.countDocuments(), 1);
     await h.Category.updateOne({ _id: b._id }, { isActive: true });
     await t.press(1, `pr:${b._id}`, menu.id);
+    await h.TestSession.deleteOne({ _id: old._id });
     const s = await h.TestSession.findOne().lean();
     assert.ok(s.items.every((i) => i.categoryName === 'Cat b'));
     assert.equal(s.type, 'practice');
@@ -99,7 +100,7 @@ describe('interfeys', () => {
     await t.text(1, MENU.PRACTICE);
     assert.match(lastText(t, 1), /tayyor yo'nalish yo'q/);
     await t.text(1, MENU.DAILY);
-    assert.match(lastText(t, 1), /yo'nalish tanlang/);
+    assert.match(lastText(t, 1), /faol yo'nalishlar yo'q/);
   });
 
   test('mavzular ham muvozanatli tanlanadi', async () => {
@@ -130,20 +131,20 @@ describe('interfeys', () => {
     assert.deepEqual([r.recent[0].correct, r.recent[0].total], [10, 20]);
     assert.equal((await stats.getMistakes(user._id)).length, 5);
     let level = await stats.getLevel(user._id);
-    assert.deepEqual([level.percent, level.level], [50, 'Asosiy']);
+    assert.deepEqual([level.score, level.level], [27, "Boshlang'ich"]); // faqat oson savollar, yarmi xato
     assert.deepEqual(level.weak.map((w) => w.topic), ['Topic a']);
-    // To'g'ri javoblar qiyin savolda bo'lsa, daraja oshadi: 10*3 / (10*3 + 10*1) = 75%
+    // Oson savollarda xato, qiyinlarida to'g'ri: ball oshadi
     await h.TestSession.updateOne({}, { $set: { 'items.$[r].difficulty': 3 } }, { arrayFilters: [{ 'r.isCorrect': true }] });
     level = await stats.getLevel(user._id);
-    assert.deepEqual([level.percent, level.level], [75, 'Yaxshi']);
+    assert.deepEqual([level.score, level.level], [49, 'Asosiy']);
     await t.text(1, MENU.LEVEL);
-    assert.match(lastText(t, 1), /Yaxshi[^]*Cat a: 10\/20 \(50%\)[^]*e'tibor bering[^]*Topic a/);
+    assert.match(lastText(t, 1), /Asosiy[^]*Cat a: <b>Asosiy<\/b>, 10\/20[^]*e'tibor bering[^]*Topic a/);
     // Boshqa user statistikasi alohida
     const other = await h.createUser(2, [c]);
     assert.equal((await stats.getResults(other._id)).answered, 0);
     // Eski sessiya: type va difficulty maydonlari yo'q
     await h.TestSession.collection.updateMany({}, { $unset: { type: '', 'items.$[].difficulty': '' } });
-    assert.equal((await stats.getLevel(user._id)).percent, 50);
+    assert.equal((await stats.getLevel(user._id)).answered, 20);
     await t.text(1, MENU.RESULTS);
     assert.match(lastText(t, 1), /Mashq · 10\/20 \(50%\)/);
   });
@@ -224,11 +225,19 @@ describe('admin', () => {
     assert.match(lastText(t, ADMIN), /Admin paneli[^]*Foydalanuvchilar: 2/);
     const home = t.last(ADMIN);
     const expected = { users: /Jami: 2/, questions: /Faol: 20[^]*Oson: 20/, categories: /Ochiq · Cat a: 1 mavzu, 20 savol/, tests: /Tugagan: 0/, system: /MongoDB: ulangan/ };
-    assert.equal(home.data.length, 5);
-    for (const data of home.data) {
+    assert.equal(home.data.length, 6);
+    for (const data of home.data.filter((d) => d.startsWith('ad:v:'))) {
       await t.press(ADMIN, data, home.id);
       assert.match(edits(t).at(-1).payload.text, expected[data.split(':')[2]], data);
     }
+    // Sinov xabari faqat adminga keladi va bugungi yuborishga ta'sir qilmaydi
+    const before = t.sent(1).length;
+    await t.press(ADMIN, 'ad:invite', home.id);
+    assert.match(lastText(t, ADMIN), /Kundalik test vaqti keldi/);
+    assert.equal(t.sent(1).length, before);
+    assert.equal(await h.DailyDelivery.countDocuments(), 0);
+    await t.press(1, 'ad:invite', 5);
+    assert.equal(t.sent(1).length, before, 'oddiy user ishlata olmaydi');
   });
 
   test('admin yo\'nalishni yopadi va ochadi; savoli kam yo\'nalish ochilmaydi', async () => {

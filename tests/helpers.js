@@ -53,6 +53,24 @@ async function addCategory(slug, count, { isActive = true } = {}) {
 const createUser = (telegramId, categories = []) =>
   User.create({ telegramId, firstName: `U${telegramId}`, selectedCategories: categories.map((c) => c._id) });
 
+// Darajasi aniqlangan foydalanuvchi: boshlang'ich testni kecha tugatgan (hammasi bir xil qiyinlikda)
+async function place(user, category, { difficulty = 1, right = 10, dayKey } = {}) {
+  const qs = await Question.find({ category: category._id }).limit(20).lean();
+  const topic = await Topic.findOne({ category: category._id }).lean();
+  const at = new Date(Date.now() - 24 * 3600 * 1000);
+  return TestSession.create({
+    user: user._id,
+    status: 'completed',
+    completedAt: at,
+    ...(dayKey && { type: 'daily', dayKey }),
+    items: qs.map((q, i) => ({
+      question: q._id, questionVersion: 1, categoryName: category.name, topicName: topic.name, difficulty,
+      text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation,
+      selectedIndex: i < right ? q.correctIndex : (q.correctIndex + 1) % 4, isCorrect: i < right, answeredAt: at,
+    })),
+  });
+}
+
 let updateId = 0;
 let messageId = 1000;
 
@@ -126,4 +144,4 @@ async function option(isRight, userId) {
   return isRight ? right : (right + 1) % 4;
 }
 
-module.exports = { ...models, option, URI, mongoose, connect, reset, addCategory, createUser, makeBot };
+module.exports = { ...models, option, URI, mongoose, connect, reset, addCategory, createUser, place, makeBot };

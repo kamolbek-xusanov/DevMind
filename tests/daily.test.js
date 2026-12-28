@@ -24,7 +24,7 @@ async function setup(ids = [1, 2, 3]) {
 }
 const collect = () => {
   const got = [];
-  return [got, async (user, open) => got.push([user.telegramId, Boolean(open)])];
+  return [got, async (user, info) => got.push([user.telegramId, info])];
 };
 const tgError = (code, description, parameters) => new GrammyError('x', { ok: false, error_code: code, description, parameters }, 'sendMessage', {});
 const statuses = async () =>
@@ -95,7 +95,7 @@ describe('kundalik test', () => {
     assert.deepEqual(got.map((g) => g[0]).sort(), [2, 3]);
   });
 
-  test('kimga ketmaydi: o\'chirgan, bloklagan, tanlovsiz, savoli yetmagan, bugun qo\'shilgan', async () => {
+  test('kimga ketadi: tanlovsiz va savoli yetmaganlarga ham; o\'chirgan, bloklagan, bugun qo\'shilganlarga yo\'q', async () => {
     const c = await setup([1, 2, 3, 4, 5, 6]);
     const small = await h.addCategory('b', 5);
     const set = (telegramId, $set) => h.User.collection.updateOne({ telegramId }, { $set });
@@ -107,10 +107,11 @@ describe('kundalik test', () => {
     await h.User.collection.updateOne({ telegramId: 6 }, { $unset: { dailyEnabled: '', isBlocked: '' } }); // eski hujjat
     const [got, send] = collect();
     await instance(send, at('08:00')).tick();
-    assert.deepEqual(got, [[6, false]]);
+    assert.deepEqual(got.map(([id, i]) => [id, i.needsCategories]).sort(), [[3, true], [4, true], [6, false]]);
     await h.Category.updateOne({ _id: c._id }, { isActive: false });
     await instance(send, at('08:00', '2030-01-11')).tick();
-    assert.equal(got.length, 1, 'yopiq yo\'nalish');
+    assert.equal(got.length, 7); // kecha qo'shilgan user ham oladi
+    assert.ok(got.slice(3).every(([, i]) => i.needsCategories), 'yopiq yo\'nalish: qayta tanlash so\'raladi');
   });
 
   test('403: user bloklangan deb belgilanadi, qolganlarga ketadi', async () => {
@@ -164,30 +165,35 @@ describe('kundalik test', () => {
   });
 
   test('xabardagi tugma testni boshlaydi; tugallanmagan test bo\'lsa, faqat davom ettirish', async () => {
-    await setup([1]);
+    const c = await setup([1]);
     const t = h.makeBot();
     const user = await h.User.findOne({ telegramId: 1 });
-    await sendDailyInvite(t.bot.api, user, null);
+    await h.place(user, c);
+    await sendDailyInvite(t.bot.api, user, { open: false, needsCategories: false, dayKey: today(), yesterday: { correct: 14, total: 20 } });
+    assert.match(t.sent(1)[0].payload.text, /Xayrli tong, U1![^]*Kechagi natijangiz: <b>14\/20/);
+    assert.notEqual(t.sent(1)[0].payload.disable_notification, true);
     const invite = t.last(1);
     await t.press(1, invite.data[0], invite.id);
-    const s = await h.TestSession.findOne().lean();
+    const s = await h.TestSession.findOne({ status: 'in_progress' }).lean();
     assert.equal(s.type, 'daily');
     assert.equal(s.dayKey, today());
     assert.equal(s.items.length, 20);
     await t.press(1, invite.data[0], invite.id); // yana bosdi
-    assert.equal(await h.TestSession.countDocuments(), 1);
+    assert.equal(await h.TestSession.countDocuments({ status: 'in_progress' }), 1);
     assert.deepEqual(t.last(1).data, [`t:r:${s._id}`]);
   });
 
   test('bir kunda bitta kundalik test: tugatilgandan keyin natija ko\'rsatiladi', async () => {
-    await setup([1]);
+    const c = await setup([1]);
     const t = h.makeBot();
+    const old = await h.place(await h.User.findOne({ telegramId: 1 }), c);
     await t.text(1, MENU.DAILY);
+    await h.TestSession.deleteOne({ _id: old._id }); // quyida faqat kundalik testlar sanaladi
     for (let i = 0; i < 20; i++) {
       const q = t.last(1);
       await t.press(1, q.data[await h.option(true)], q.id);
     }
-    assert.match(t.sent(1).at(-1).payload.text, /MAXFIY-SABAB[^]*Test tugadi[^]*Kundalik test[^]*20\/20[^]*Yuqori/);
+    assert.match(t.sent(1).at(-1).payload.text, /MAXFIY-SABAB[^]*Test tugadi[^]*Kundalik test[^]*20\/20[^]*Bilim darajangiz: <b>Asosiy/);
     await Promise.all([t.text(1, MENU.DAILY), t.text(1, MENU.DAILY)]);
     assert.match(t.sent(1).at(-1).payload.text, /Bugungi kundalik testni bajardingiz: <b>20\/20/);
     assert.equal(await h.TestSession.countDocuments(), 1);

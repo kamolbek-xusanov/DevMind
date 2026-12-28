@@ -16,6 +16,7 @@ module.exports = Object.freeze({
   SESSION_TYPE: Object.freeze({
     PRACTICE: 'practice',
     DAILY: 'daily',
+    PLACEMENT: 'placement', // boshlang'ich test: daraja hali noma'lum
   }),
 
   // Kundalik test har kuni shu daqiqada boshlanadi (06:00, config.timezone bo'yicha).
@@ -27,6 +28,9 @@ module.exports = Object.freeze({
   // Bilim darajasi shu sondan kam javobda hisoblanmaydi, ko'pi bilan oxirgi 100 javob olinadi
   LEVEL_MIN_ANSWERS: 20,
   LEVEL_MAX_ANSWERS: 100,
+  // Yo'nalishdagi daraja oxirgi 30 ta javobdan. 5 tadan kam bo'lsa, umumiy daraja olinadi
+  CATEGORY_MIN_ANSWERS: 5,
+  CATEGORY_MAX_ANSWERS: 30,
 
   // Savol qiyinligi: 1 — oson, 2 — o'rta, 3 — qiyin
   DIFFICULTY_LEVELS: Object.freeze([1, 2, 3]),

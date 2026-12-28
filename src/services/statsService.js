@@ -1,7 +1,14 @@
 // Foydalanuvchi statistikasi. Hammasi testsessions kolleksiyasidan hisoblanadi:
 // alohida hisoblagich yo'q, shuning uchun son va haqiqiy javoblar farqlanib qolmaydi.
 const { TestSession } = require('../models');
-const { SESSION_STATUS, LEVEL_MIN_ANSWERS, LEVEL_MAX_ANSWERS } = require('../config/constants');
+const {
+  SESSION_STATUS,
+  LEVEL_MIN_ANSWERS,
+  LEVEL_MAX_ANSWERS,
+  CATEGORY_MIN_ANSWERS,
+  CATEGORY_MAX_ANSWERS,
+} = require('../config/constants');
+const { abilityScore } = require('../utils/ability');
 const { levelOf, percentOf } = require('../utils/level');
 
 const WEAK_MIN_ANSWERS = 3;
@@ -57,58 +64,76 @@ async function getMistakes(userId, limit = 5) {
   return rows;
 }
 
-// "Mening bilim darajam". Qiyin savol ko'proq vaznga ega: oson 1, o'rta 2, qiyin 3.
-async function getLevel(userId) {
-  const weight = { $ifNull: ['$items.difficulty', 2] }; // eski sessiyalarda qiyinlik saqlanmagan
-  const [[recent], topics] = await Promise.all([
-    TestSession.aggregate([
-      ...answersOf(userId),
-      { $sort: { 'items.answeredAt': -1 } },
-      { $limit: LEVEL_MAX_ANSWERS },
-      {
-        $group: {
-          _id: null,
-          answered: { $sum: 1 },
-          max: { $sum: weight },
-          got: { $sum: { $cond: ['$items.isCorrect', weight, 0] } },
-        },
+// Foydalanuvchining hamma savollari, yangisi oldin. Daraja va savol tanlash shu ro'yxatga tayanadi.
+const getHistory = (userId) =>
+  TestSession.aggregate([
+    { $match: { user: userId } },
+    { $unwind: '$items' },
+    {
+      $project: {
+        _id: 0,
+        question: '$items.question',
+        category: '$items.categoryName',
+        topic: '$items.topicName',
+        difficulty: '$items.difficulty',
+        isCorrect: '$items.isCorrect', // javob berilmagan bo'lsa null
+        testAt: '$createdAt',
+        at: { $ifNull: ['$items.answeredAt', '$createdAt'] },
       },
-    ]),
-    TestSession.aggregate([
-      ...answersOf(userId),
-      {
-        $group: {
-          _id: { category: '$items.categoryName', topic: '$items.topicName' },
-          answered: { $sum: 1 },
-          correct: { $sum: isCorrect },
-        },
-      },
-    ]),
+    },
+    { $sort: { at: -1 } },
   ]);
 
+/**
+ * Tarixdan umumiy ball va har bir yo'nalishning balli.
+ * isPlaced false bo'lsa, javob hali kam: avval boshlang'ich test kerak.
+ */
+function readAbility(history) {
+  const answers = history.filter((h) => typeof h.isCorrect === 'boolean');
+  const score = abilityScore(answers.slice(0, LEVEL_MAX_ANSWERS));
+  const scoreOf = (category) => {
+    const own = answers.filter((a) => a.category === category).slice(0, CATEGORY_MAX_ANSWERS);
+    return own.length >= CATEGORY_MIN_ANSWERS ? abilityScore(own) : null;
+  };
+  return { answers, score, scoreOf, isPlaced: answers.length >= LEVEL_MIN_ANSWERS };
+}
+
+const isPlaced = async (userId) => readAbility(await getHistory(userId)).isPlaced;
+
+// "Mening bilim darajam"
+async function getLevel(userId) {
+  const { answers, score, scoreOf, isPlaced: placed } = readAbility(await getHistory(userId));
+
   const byCategory = new Map();
-  for (const { _id, answered, correct } of topics) {
-    const c = byCategory.get(_id.category) || { name: _id.category, answered: 0, correct: 0 };
-    c.answered += answered;
-    c.correct += correct;
-    byCategory.set(_id.category, c);
+  const byTopic = new Map();
+  const add = (map, key, base, isCorrect) => {
+    const row = map.get(key) || { ...base, answered: 0, correct: 0 };
+    row.answered++;
+    if (isCorrect) row.correct++;
+    map.set(key, row);
+  };
+  for (const { category, topic, isCorrect: right } of answers) {
+    add(byCategory, category, { name: category }, right);
+    add(byTopic, `${category}\n${topic}`, { category, topic }, right);
   }
-  const answered = recent?.answered || 0;
-  const percent = recent ? percentOf(recent.got, recent.max) : 0;
+
   return {
-    answered,
-    missing: Math.max(0, LEVEL_MIN_ANSWERS - answered),
-    percent,
-    level: answered >= LEVEL_MIN_ANSWERS ? levelOf(percent) : null,
+    answered: answers.length,
+    missing: Math.max(0, LEVEL_MIN_ANSWERS - answers.length),
+    score,
+    level: placed ? levelOf(score) : null,
     categories: [...byCategory.values()]
-      .map((c) => ({ ...c, percent: percentOf(c.correct, c.answered) }))
-      .sort((a, b) => b.percent - a.percent || b.answered - a.answered),
-    weak: topics
-      .map(({ _id, ...t }) => ({ ..._id, ...t, percent: percentOf(t.correct, t.answered) }))
+      .map((c) => {
+        const own = scoreOf(c.name);
+        return { ...c, score: own, level: own === null ? null : levelOf(own) };
+      })
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.answered - a.answered),
+    weak: [...byTopic.values()]
+      .map((t) => ({ ...t, percent: percentOf(t.correct, t.answered) }))
       .filter((t) => t.answered >= WEAK_MIN_ANSWERS && t.percent < WEAK_BELOW)
       .sort((a, b) => a.percent - b.percent || b.answered - a.answered)
       .slice(0, 5),
   };
 }
 
-module.exports = { getResults, getMistakes, getLevel };
+module.exports = { getResults, getMistakes, getHistory, readAbility, isPlaced, getLevel };
