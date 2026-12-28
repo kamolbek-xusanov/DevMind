@@ -94,7 +94,7 @@ async function runDelivery({ jobId, key, filter, prepare, send, shouldStop = () 
   let sent = 0;
   let renewedAt = Date.now();
   const users = User.find({ ...filter, isBlocked: { $ne: true } })
-    .select('telegramId firstName selectedCategories createdAt')
+    .select('telegramId firstName selectedCategories createdAt lastActiveAt')
     .lean()
     .cursor();
 

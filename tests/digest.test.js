@@ -63,7 +63,7 @@ describe('admin xulosasi', () => {
   test('uchala ish bitta scheduler\'da: yakshanba kuni har biri o\'z vaqtida', async () => {
     const c = await h.addCategory('a', 20);
     const admin = await h.createUser(900, [c]);
-    await h.User.collection.updateOne({ _id: admin._id }, { $set: { createdAt: at('12:00', '2030-01-01'), lastActiveAt: at('10:00', '2030-01-13') } });
+    await h.User.collection.updateOne({ _id: admin._id }, { $set: { createdAt: at('12:00', '2030-01-01'), lastActiveAt: at('22:00', '2030-01-12') } });
     const s = await h.place(admin, c);
     const when = at('10:00', '2030-01-13');
     await h.TestSession.collection.updateOne({ _id: s._id }, { $set: { updatedAt: when, completedAt: when, 'items.$[].answeredAt': when } });

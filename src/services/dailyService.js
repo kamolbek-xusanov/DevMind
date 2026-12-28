@@ -1,7 +1,7 @@
 // Kundalik test xabari: 06:00 da kimga va qanday ma'lumot bilan boradi.
 // Yuborish va takrordan himoya deliveryService.js da.
 const { TEST_SIZE, DAILY_WINDOW_MINUTES, SESSION_STATUS } = require('../config/constants');
-const { dailySlot, examCycle } = require('../utils/time');
+const { slotAt, dailySlot, examCycle } = require('../utils/time');
 const { countQuestions } = require('./selectionService');
 const { getDailySession, getExamSession, getOpenSession, summarize } = require('./testService');
 const { runDelivery } = require('./deliveryService');
@@ -45,8 +45,13 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop, doneKey 
   const { dayKey } = slot;
   if (slot.minutesSince > DAILY_WINDOW_MINUTES || dayKey === doneKey) return null;
 
+  // Bugun (00:00 dan beri) botga kirgan odamga eslatma kerak emas
+  const today = slotAt(now, timezone, 0).startedAt;
+
   const enough = new Map(); // yo'nalishlar to'plami -> savol yetarlimi
   async function prepare(user) {
+    if (user.lastActiveAt >= today) return { skip: 'active' };
+
     const selected = user.selectedCategories || [];
     const key = selected.map(String).sort().join();
     if (!enough.has(key)) enough.set(key, (await countQuestions(selected)) >= TEST_SIZE);

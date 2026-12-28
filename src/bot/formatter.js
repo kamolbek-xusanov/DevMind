@@ -210,7 +210,7 @@ const INVITES = [
  */
 function formatInvite(user, { open, needsCategories, dayKey, exam, dailyDone, yesterday }) {
   const name = escapeHtml(user.firstName || "do'st");
-  const title = `<b>Xayrli tong, ${name}! Kundalik test vaqti keldi.</b>`;
+  const title = `<b>Xayrli tong, ${name}! Bugungi test esdan chiqmasin.</b>`;
   if (open) return `${title}\n\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin bugungi ${exam ? 'kundalik va katta test' : 'test'} ochiladi.`;
   if (needsCategories) return `${title}\n\nTest boshlanishi uchun yo'nalish tanlang. Tugmani bosing.`;
   const examLine = exam

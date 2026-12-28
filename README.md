@@ -9,7 +9,7 @@ A Telegram bot that helps developers keep their knowledge fresh. It sends a dail
 ## Features
 
 - **Placement test:** a new user answers 20 mixed questions, and the bot estimates their level.
-- **Daily test:** an invitation arrives every day at 06:00 Tashkent time. One daily test per user per day.
+- **Daily test:** a reminder arrives every day at 06:00 Tashkent time, unless the user has already opened the bot since midnight. One daily test per user per day.
 - **Big test:** every 10 days, counted from the join date, up to 50 questions open for 10 days. Questions the user got wrong come first, and the result is compared with the previous big test.
 - **Weekly report:** on Sundays at 20:00 active users get their accuracy, the change from last week, daily test days and weak topics.
 - **Practice:** a 20-question test in one subject or in all chosen subjects, at any time.

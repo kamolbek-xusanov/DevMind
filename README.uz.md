@@ -6,7 +6,7 @@ Dasturchilar bilimini muntazam tekshiradigan va mustahkamlaydigan Telegram bot.
 
 - **Boshlang'ich test.** Yangi foydalanuvchi avval 20 ta aralash savol (oson, o'rta, qiyin) yechadi. Daraja shundan aniqlanadi.
 - **Darajaga mos savollar.** Har bir yo'nalishning o'z darajasi bor. Daraja o'zgarsa, savollar qiyinligi ham o'zgaradi (`src/utils/ability.js`, `src/services/pickService.js`).
-- **Kundalik test.** Har kuni 06:00 da (Asia/Tashkent) xabar keladi. Testda 20 ta savol bor, bir kunda bitta kundalik test bo'ladi.
+- **Kundalik test.** Har kuni 06:00 da (Asia/Tashkent) eslatma keladi. Shu kuni 00:00 dan keyin botga kirgan odamga yuborilmaydi. Testda 20 ta savol bor, bir kunda bitta kundalik test bo'ladi.
 - **Katta test.** Har 10 kunda (qo'shilgan kundan sanaladi) 50 tagacha savol. Avval xato qilingan savollar qaytadi, natija oldingi katta test bilan solishtiriladi. Test 10 kun ochiq turadi.
 - **Haftalik hisobot.** Yakshanba 20:00 da: aniqlik, o'tgan haftaga nisbatan farq, kundalik testlar soni, zaif mavzular. Shu hafta javob bermagan odamga bormaydi.
 - **Bilimni tekshirish.** Istalgan paytda bitta yo'nalish yoki tanlangan yo'nalishlar bo'yicha 20 savollik test.
@@ -176,7 +176,7 @@ Har bir admin buyrug'i va tugmasida ruxsat tekshiriladi. Boshqalar uchun `/admin
 
 **Kundalik kun** 06:00 da almashadi: soat 05:59 da boshlangan test kechagi kunga yoziladi.
 
-**Kundalik xabar kimga boradi?** Xabarni o'chirmagan, botni bloklamagan va shu kuni 06:00 dan oldin ro'yxatdan o'tgan hammaga. Yo'nalish tanlamagan odamga tanlash tugmasi bilan boradi. Jarayon xabar yuborilayotgan paytda o'lsa, o'sha foydalanuvchiga qayta yuborilmaydi, chunki xabar ketgan bo'lishi mumkin. Test baribir menyuda ochiq turadi.
+**Kundalik xabar kimga boradi?** Xabarni o'chirmagan, botni bloklamagan va shu kuni 06:00 dan oldin ro'yxatdan o'tgan hammaga. Shu kuni 00:00 dan keyin botga kirgan bo'lsa, eslatma ketmaydi. Yo'nalish tanlamagan odamga tanlash tugmasi bilan boradi. Jarayon xabar yuborilayotgan paytda o'lsa, o'sha foydalanuvchiga qayta yuborilmaydi, chunki xabar ketgan bo'lishi mumkin. Test baribir menyuda ochiq turadi.
 
 **Daraja** oxirgi 100 ta javobdan 0-100 ball bilan hisoblanadi (kamida 20 ta kerak), yo'nalish darajasi esa shu yo'nalishdagi oxirgi 30 tadan. Har qiyinlikdagi aniqlik alohida olinadi (vazni: oson 1, o'rta 2, qiyin 3), shuning uchun faqat oson savollarni bilish yuqori daraja bermaydi. 90 Yuqori, 75 Yaxshi, 55 O'rta, 35 Asosiy, undan past Boshlang'ich.
 

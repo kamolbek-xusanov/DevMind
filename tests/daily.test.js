@@ -116,6 +116,20 @@ describe('kundalik test', () => {
     assert.ok(got.slice(3).every(([, i]) => i.needsCategories), 'yopiq yo\'nalish: qayta tanlash so\'raladi');
   });
 
+  test('bugun 00:00 dan keyin botga kirganga eslatma ketmaydi, kecha kirganga ketadi', async () => {
+    await setup([1, 2, 3]);
+    const active = (telegramId, date) => h.User.updateOne({ telegramId }, { lastActiveAt: date });
+    await active(1, at('23:59', '2030-01-09'));
+    await active(2, at('00:00'));
+    await active(3, at('05:30'));
+    const [got, send] = collect();
+    await instance(send, at('06:00')).tick();
+    assert.deepEqual(got.map((g) => g[0]), [1]);
+    assert.deepEqual(await statuses(), { 1: 'sent', 2: 'skipped', 3: 'skipped' });
+    await instance(send, at('06:00', '2030-01-11')).tick(); // ertasi kuni hech kim kirmagan
+    assert.equal(got.length, 4);
+  });
+
   test('403: user bloklangan deb belgilanadi, qolganlarga ketadi', async () => {
     await setup();
     const [got, ok] = collect();

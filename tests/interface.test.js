@@ -238,7 +238,7 @@ describe('admin', () => {
     // Sinov xabari faqat adminga keladi va bugungi yuborishga ta'sir qilmaydi
     const before = t.sent(1).length;
     await t.press(ADMIN, 'ad:invite', home.id);
-    assert.match(lastText(t, ADMIN), /Kundalik test vaqti keldi/);
+    assert.match(lastText(t, ADMIN), /Bugungi test esdan chiqmasin/);
     assert.equal(t.sent(1).length, before);
     await t.press(ADMIN, 'ad:weekly', home.id);
     assert.match(lastText(t, ADMIN), /Haftalik hisobot/);
