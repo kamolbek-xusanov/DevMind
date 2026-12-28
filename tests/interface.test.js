@@ -40,6 +40,7 @@ describe('interfeys', () => {
       [MENU.LEVEL, /Bilim darajangiz/], ['/level', /Bilim darajangiz/],
       [MENU.SETTINGS, /Sozlamalar/], ['/settings', /Sozlamalar/],
       [MENU.HELP, /DevMind yordam/], ['/help', /DevMind yordam/],
+      [MENU.EXAM, /Birinchisi: <b>\d\d\.\d\d\.\d{4}/], ['/exam', /Birinchisi/],
       [MENU.DAILY, /Savol 1\/20/], ['/daily', /tugallanmagan test/],
     ]) {
       await t.text(1, input);

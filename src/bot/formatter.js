@@ -1,7 +1,7 @@
 // Savol, izoh va natijani Telegram HTML formatiga o'tkazadi.
 const { escapeHtml } = require('../utils/html');
-const { formatDate } = require('../utils/time');
-const { SESSION_TYPE, TEST_SIZE } = require('../config/constants');
+const { formatDate, formatDayKey } = require('../utils/time');
+const { SESSION_TYPE, TEST_SIZE, EXAM_SIZE, EXAM_EVERY_DAYS } = require('../config/constants');
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const LIMIT = 4096; // Telegram bitta xabar chegarasi
@@ -68,7 +68,20 @@ const PLACEMENT_NOTE =
   `<b>Avval bilimingizni aniqlaymiz</b>\n${TEST_SIZE} ta savol: osondan qiyinga. ` +
   "Bilmaganingizda taxmin qilmang, aks holda daraja noto'g'ri chiqadi. Keyingi testlar shu natijaga moslanadi.";
 
+const examNote = (total) =>
+  `<b>Katta test</b>\n${total} ta savol. Avval oldin xato qilgan savollaringiz, keyin yangilari olinadi. ` +
+  'Charchasangiz, «Pauza» ni bosing va keyin davom eting.';
+
+const examNotYet = (nextDayKey) =>
+  `<b>Katta test</b>\nHar ${EXAM_EVERY_DAYS} kunda ${EXAM_SIZE} tagacha savolli katta test ochiladi. ` +
+  `Birinchisi: <b>${formatDayKey(nextDayKey)}</b>, soat 06:00.`;
+
+const examDone = ({ examNumber, correct, total, percent }, nextDayKey) =>
+  `${examNumber}-katta testni bajardingiz: <b>${correct}/${total}</b> (${percent}%).\n` +
+  `Keyingisi <b>${formatDayKey(nextDayKey)}</b> kuni soat 06:00 da ochiladi.`;
+
 const KINDS = {
+  [SESSION_TYPE.EXAM]: 'Katta test',
   [SESSION_TYPE.DAILY]: 'Kundalik test',
   [SESSION_TYPE.PLACEMENT]: "Boshlang'ich test",
 };
@@ -79,12 +92,14 @@ const categoryLevels = (categories) =>
     .join('\n');
 
 // level: statsService.getLevel natijasi (shu testdan keyingi umumiy daraja)
-function formatResult({ type, total, correct, percent, mistakes }, level) {
+// previous: oldingi katta test natijasi (faqat katta testda, bo'lsa)
+function formatResult({ type, total, correct, percent, mistakes }, level, previous) {
   const kind = KINDS[type] || 'Bilimni tekshirish';
   let text =
     `<b>Test tugadi</b>\n${kind}\n\n` +
     `Jami savollar: ${total}\nTo'g'ri: <b>${correct}/${total}</b> (${percent}%)\nXato: ${total - correct}\n` +
     `Bilim darajangiz: <b>${level.level}</b> (${level.score}/100)`;
+  if (previous) text += `\nOldingi katta test: ${previous.correct}/${previous.total} (${previous.percent}%)`;
   if (type === SESSION_TYPE.PLACEMENT) {
     text += `\n\n<b>Yo'nalishlar:</b>\n${categoryLevels(level.categories)}\n\nEndi savollar shu darajaga qarab tanlanadi. Darajangiz o'zgarsa, savollar ham o'zgaradi.`;
   }
@@ -96,7 +111,7 @@ function formatResult({ type, total, correct, percent, mistakes }, level) {
   return text;
 }
 
-const TYPE_NAMES = { [SESSION_TYPE.DAILY]: 'Kundalik', [SESSION_TYPE.PLACEMENT]: "Boshlang'ich" };
+const TYPE_NAMES = { [SESSION_TYPE.EXAM]: 'Katta test', [SESSION_TYPE.DAILY]: 'Kundalik', [SESSION_TYPE.PLACEMENT]: "Boshlang'ich" };
 const typeName = (type) => TYPE_NAMES[type] || 'Mashq';
 
 // "Mening natijalarim"
@@ -161,20 +176,27 @@ const INVITES = [
 ];
 
 /**
- * @param {{ open: boolean, needsCategories: boolean, dayKey: string, yesterday: null | {correct, total} }} info
+ * @param {{ open: boolean, needsCategories: boolean, dayKey: string, exam: null | number, dailyDone?: boolean, yesterday: null | {correct, total} }} info
  */
-function formatInvite(user, { open, needsCategories, dayKey, yesterday }) {
+function formatInvite(user, { open, needsCategories, dayKey, exam, dailyDone, yesterday }) {
   const name = escapeHtml(user.firstName || "do'st");
   const title = `<b>Xayrli tong, ${name}! Kundalik test vaqti keldi.</b>`;
-  if (open) return `${title}\n\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin bugungi test ochiladi.`;
+  if (open) return `${title}\n\nSizda tugallanmagan test bor. Avval uni yakunlang, keyin bugungi ${exam ? 'kundalik va katta test' : 'test'} ochiladi.`;
   if (needsCategories) return `${title}\n\nTest boshlanishi uchun yo'nalish tanlang. Tugmani bosing.`;
+  const examLine = exam
+    ? `\n\n<b>Bugun ${exam}-katta test ham ochildi.</b> U ${EXAM_EVERY_DAYS} kun ochiq turadi, shoshilmasangiz ham bo'ladi.`
+    : '';
+  if (dailyDone) return `<b>Xayrli tong, ${name}!</b>${examLine}`;
   const day = Math.floor(Date.parse(dayKey) / 86400000);
   const last = yesterday ? `\nKechagi natijangiz: <b>${yesterday.correct}/${yesterday.total}</b>.` : '';
-  return `${title}\n\n${INVITES[day % INVITES.length]}${last}`;
+  return `${title}\n\n${INVITES[day % INVITES.length]}${last}${examLine}`;
 }
 
 module.exports = {
   PLACEMENT_NOTE,
+  examNote,
+  examNotYet,
+  examDone,
   formatInvite,
   LETTERS,
   rich,

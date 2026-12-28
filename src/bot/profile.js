@@ -11,6 +11,7 @@ module.exports = {
   commands: [
     { command: 'daily', description: 'Kundalik test' },
     { command: 'test', description: 'Bilimni tekshirish' },
+    { command: 'exam', description: 'Katta test (har 10 kunda)' },
     { command: 'results', description: 'Mening natijalarim' },
     { command: 'level', description: 'Mening bilim darajam' },
     { command: 'settings', description: 'Sozlamalar' },

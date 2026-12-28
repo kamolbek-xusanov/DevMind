@@ -4,6 +4,7 @@ const { Keyboard, InlineKeyboard } = require('grammy');
 const MENU = Object.freeze({
   DAILY: 'Kundalik test',
   PRACTICE: 'Bilimni tekshirish',
+  EXAM: 'Katta test',
   RESULTS: 'Mening natijalarim',
   LEVEL: 'Mening bilim darajam',
   SETTINGS: 'Sozlamalar',
@@ -22,8 +23,9 @@ const OLD_MENU = Object.freeze({
 
 const mainMenu = new Keyboard()
   .text(MENU.DAILY).text(MENU.PRACTICE).row()
-  .text(MENU.RESULTS).text(MENU.LEVEL).row()
-  .text(MENU.SETTINGS).text(MENU.HELP)
+  .text(MENU.EXAM).text(MENU.LEVEL).row()
+  .text(MENU.RESULTS).text(MENU.SETTINGS).row()
+  .text(MENU.HELP)
   .resized(); // .persistent() yo'q: foydalanuvchi menyuni yashirib, qayta ochishi mumkin
 
 const HOME = ['Asosiy menyu', 'nav:home'];
@@ -66,8 +68,14 @@ const resultsKeyboard = (hasMistakes) => {
 const levelKeyboard = () => new InlineKeyboard().text('Bilimni tekshirish', 'pr:menu').row().text(...HOME);
 
 // 06:00 dagi xabar tugmasi. Tugallanmagan test bo'lsa, avval u davom ettiriladi.
-const dailyKeyboard = ({ open, needsCategories }) =>
-  new InlineKeyboard().text(open ? 'Davom ettirish' : needsCategories ? "Yo'nalish tanlash" : 'Kundalik testni boshlash', 'daily:start');
+const dailyKeyboard = ({ open, needsCategories, exam, dailyDone }) => {
+  if (open) return new InlineKeyboard().text('Davom ettirish', 'daily:start');
+  if (needsCategories) return new InlineKeyboard().text("Yo'nalish tanlash", 'daily:start');
+  const keyboard = new InlineKeyboard();
+  if (!dailyDone) keyboard.text('Kundalik testni boshlash', 'daily:start').row();
+  if (exam) keyboard.text('Katta testni boshlash', 'exam:start').row();
+  return keyboard;
+};
 
 const ADMIN_VIEWS = [
   ['Foydalanuvchilar', 'users'],

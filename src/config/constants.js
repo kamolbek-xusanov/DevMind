@@ -8,6 +8,10 @@ module.exports = Object.freeze({
   // Bitta testdagi savollar soni
   TEST_SIZE: 20,
 
+  // Katta test: har 10 kunda bir marta, 50 tagacha savol. Kunlar foydalanuvchi qo'shilgan kundan sanaladi
+  EXAM_SIZE: 50,
+  EXAM_EVERY_DAYS: 10,
+
   SESSION_STATUS: Object.freeze({
     IN_PROGRESS: 'in_progress',
     COMPLETED: 'completed',
@@ -17,6 +21,7 @@ module.exports = Object.freeze({
     PRACTICE: 'practice',
     DAILY: 'daily',
     PLACEMENT: 'placement', // boshlang'ich test: daraja hali noma'lum
+    EXAM: 'exam', // 10 kunlik katta test
   }),
 
   // Kundalik test har kuni shu daqiqada boshlanadi (06:00, config.timezone bo'yicha).

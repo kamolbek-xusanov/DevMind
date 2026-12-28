@@ -12,6 +12,7 @@ function registerStartHandler(bot) {
       `Salom, <b>${name}</b>!\n\n` +
       `<b>DevMind</b> ga xush kelibsiz. Bot dasturlash bilimingizni muntazam tekshiradi.\n\n` +
       `• Har kuni soat 06:00 da 20 ta savollik kundalik test.\n` +
+      `• Har 10 kunda 50 tagacha savolli katta test.\n` +
       `• Har javobdan keyin izoh: nima uchun to'g'ri yoki noto'g'ri.\n` +
       `• Bilim darajangiz va e'tibor talab qiladigan mavzular.\n\n` +
       ((await isPlaced(ctx.user._id))

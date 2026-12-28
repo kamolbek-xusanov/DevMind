@@ -30,6 +30,8 @@ const testSessionSchema = new mongoose.Schema(
     type: { type: String, enum: Object.values(SESSION_TYPE), default: SESSION_TYPE.PRACTICE },
     // Faqat kundalik testda: qaysi kunning testi, "YYYY-MM-DD"
     dayKey: { type: String },
+    // Faqat katta testda: foydalanuvchining nechanchi katta testi (1, 2, 3...)
+    examNumber: { type: Number },
     isPaused: { type: Boolean, default: false },
     currentIndex: { type: Number, default: 0 },
     items: { type: [itemSchema], required: true },
@@ -59,6 +61,11 @@ testSessionSchema.index(
 testSessionSchema.index(
   { user: 1, dayKey: 1 },
   { unique: true, partialFilterExpression: { dayKey: { $type: 'string' } } }
+);
+// Har bir katta test bir marta yechiladi
+testSessionSchema.index(
+  { user: 1, examNumber: 1 },
+  { unique: true, partialFilterExpression: { examNumber: { $type: 'number' } } }
 );
 // Foydalanuvchi tarixi (qaysi savollar ishlatilganini topish uchun)
 testSessionSchema.index({ user: 1, createdAt: -1 });

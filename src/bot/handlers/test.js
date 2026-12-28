@@ -4,7 +4,7 @@ const { getLevel } = require('../../services/statsService');
 const showCategoryPicker = require('./picker');
 const { prepareTest, getTestableCategories } = require('../../services/selectionService');
 const config = require('../../config/env');
-const { dailySlot } = require('../../utils/time');
+const { dailySlot, examCycle } = require('../../utils/time');
 const format = require('../formatter');
 const keyboards = require('../keyboards');
 const logger = require('../../utils/logger');
@@ -51,7 +51,12 @@ const showCurrent = (api, chatId, session) =>
 // Oxirgi savolga to'g'ri javob berilgan bo'lsa, uning izohi natija bilan birga keladi
 async function sendResult(api, chatId, session) {
   const last = session.items.at(-1);
-  const result = format.formatResult(service.summarize(session), await getLevel(session.user));
+  const previous = session.examNumber > 1 ? await service.getExamSession(session.user, session.examNumber - 1) : null;
+  const result = format.formatResult(
+    service.summarize(session),
+    await getLevel(session.user),
+    previous?.status === SESSION_STATUS.COMPLETED ? service.summarize(previous) : null
+  );
   const text = last.isCorrect ? `${format.formatCorrectNote(last)}\n\n———\n\n${result}` : result;
   return send(api, chatId, text, keyboards.mainMenu);
 }
@@ -97,16 +102,24 @@ async function showOpenSession(ctx, session) {
   );
 }
 
-// Hamma test shu yerdan boshlanadi (mashq ham, kundalik ham)
-async function beginTest(ctx, categories, dayKey) {
+// Yangi testning birinchi savoli oldidagi izoh
+const NOTES = {
+  [SESSION_TYPE.PLACEMENT]: () => format.PLACEMENT_NOTE,
+  [SESSION_TYPE.EXAM]: (session) => format.examNote(session.items.length),
+};
+
+// Hamma test shu yerdan boshlanadi: mashq, kundalik (dayKey) va katta (examNumber)
+async function beginTest(ctx, categories, options) {
   await deliverPendingResults(ctx.api, { user: ctx.user._id });
-  const result = await service.startTest(ctx.user._id, categories, dayKey);
+  const result = await service.startTest(ctx.user._id, categories, options);
 
   switch (result.type) {
     case 'open':
       return showOpenSession(ctx, result.session);
     case 'daily_exists':
       return send(ctx.api, ctx.chat.id, dailyDoneText(result.session), keyboards.mainMenu);
+    case 'exam_exists':
+      return send(ctx.api, ctx.chat.id, format.examDone(service.summarize(result.session), options.nextDayKey), keyboards.mainMenu);
     case 'no_categories':
       return showCategoryPicker(ctx, "<b>Avval yo'nalish tanlang</b>");
     case 'not_enough':
@@ -117,12 +130,7 @@ async function beginTest(ctx, categories, dayKey) {
         keyboards.mainMenu
       );
     default:
-      return sendQuestion(
-        ctx.api,
-        ctx.chat.id,
-        result.session,
-        result.session.type === SESSION_TYPE.PLACEMENT ? format.PLACEMENT_NOTE : undefined
-      );
+      return sendQuestion(ctx.api, ctx.chat.id, result.session, NOTES[result.session.type]?.(result.session));
   }
 }
 
@@ -136,7 +144,14 @@ const handleStartTest = async (ctx) => beginTest(ctx, await prepareTest(ctx.user
 
 // "Kundalik test"
 const handleDaily = async (ctx) =>
-  beginTest(ctx, await prepareTest(ctx.user), dailySlot(new Date(), config.timezone).dayKey);
+  beginTest(ctx, await prepareTest(ctx.user), { dayKey: dailySlot(new Date(), config.timezone).dayKey });
+
+// "Katta test"
+async function handleExam(ctx) {
+  const { number, nextDayKey } = examCycle(ctx.user.createdAt, new Date(), config.timezone);
+  if (number === 0) return send(ctx.api, ctx.chat.id, format.examNotYet(nextDayKey), keyboards.mainMenu);
+  return beginTest(ctx, await prepareTest(ctx.user), { examNumber: number, nextDayKey });
+}
 
 // "Bilimni tekshirish": yo'nalish tanlash oynasi (ochiq test bo'lsa, faqat davom ettirish)
 async function showPractice(ctx) {
@@ -205,6 +220,11 @@ function registerTestHandlers(bot) {
   bot.callbackQuery('daily:start', async (ctx) => {
     await ack(ctx);
     await handleDaily(ctx);
+  });
+
+  bot.callbackQuery('exam:start', async (ctx) => {
+    await ack(ctx);
+    await handleExam(ctx);
   });
 
   bot.callbackQuery('pr:menu', async (ctx) => {
@@ -296,6 +316,7 @@ module.exports = {
   registerTestHandlers,
   handleStartTest,
   handleDaily,
+  handleExam,
   showPractice,
   sendDailyInvite,
   deliverPendingFeedback,

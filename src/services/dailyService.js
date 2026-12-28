@@ -6,9 +6,9 @@ const crypto = require('crypto');
 const { GrammyError, HttpError } = require('grammy');
 const { User, JobRun, DailyDelivery } = require('../models');
 const { TEST_SIZE, DAILY_WINDOW_MINUTES, SESSION_STATUS } = require('../config/constants');
-const { dailySlot } = require('../utils/time');
+const { dailySlot, examCycle } = require('../utils/time');
 const { countQuestions } = require('./selectionService');
-const { getDailySession, getOpenSession, summarize } = require('./testService');
+const { getDailySession, getExamSession, getOpenSession, summarize } = require('./testService');
 const { setBlocked } = require('./userService');
 const logger = require('../utils/logger');
 
@@ -80,14 +80,25 @@ async function handleSendError(user, dayKey, err) {
   return DailyDelivery.updateOne({ user: user._id, dayKey }, { $set: { reason: 'unknown' } });
 }
 
-// Xabar matni uchun kerakli ma'lumot: ochiq test, tanlov yetarlimi, kechagi natija
-async function getInviteInfo(userId, slot, hasQuestions) {
+// Bugun ochilgan va hali boshlanmagan katta test raqami (yo'q bo'lsa null)
+async function getNewExam(user, slot) {
+  const { number, opensToday } = examCycle(user.createdAt, slot.startedAt, slot.timezone);
+  return opensToday && !(await getExamSession(user._id, number)) ? number : null;
+}
+
+// Xabar matni uchun kerakli ma'lumot: ochiq test, tanlov yetarlimi, kechagi natija, bugungi katta test
+async function getInviteInfo(user, slot, hasQuestions) {
   const yesterdayKey = dailySlot(new Date(slot.startedAt.getTime() - 60 * 60 * 1000), slot.timezone).dayKey;
-  const [open, yesterday] = await Promise.all([getOpenSession(userId), getDailySession(userId, yesterdayKey)]);
+  const [open, yesterday, exam] = await Promise.all([
+    getOpenSession(user._id),
+    getDailySession(user._id, yesterdayKey),
+    getNewExam(user, slot),
+  ]);
   return {
     open: Boolean(open),
     needsCategories: !hasQuestions,
     dayKey: slot.dayKey,
+    exam,
     yesterday: yesterday?.status === SESSION_STATUS.COMPLETED ? summarize(yesterday) : null,
   };
 }
@@ -95,7 +106,7 @@ async function getInviteInfo(userId, slot, hasQuestions) {
 // Bitta foydalanuvchi uchun hozirgi xabar ma'lumoti (admin panelidagi sinov xabari)
 async function previewInvite(user, timezone) {
   const slot = { ...dailySlot(new Date(), timezone), timezone };
-  return getInviteInfo(user._id, slot, (await countQuestions(user.selectedCategories)) >= TEST_SIZE);
+  return getInviteInfo(user, slot, (await countQuestions(user.selectedCategories)) >= TEST_SIZE);
 }
 
 /**
@@ -121,7 +132,7 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop = () => f
     isBlocked: { $ne: true },
     createdAt: { $lt: startedAt },
   })
-    .select('telegramId firstName selectedCategories')
+    .select('telegramId firstName selectedCategories createdAt')
     .lean()
     .cursor();
 
@@ -137,11 +148,13 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop = () => f
     if (!enough.has(key)) enough.set(key, (await countQuestions(selected)) >= TEST_SIZE);
     if (!(await claimDelivery(user._id, dayKey))) continue;
 
-    if ((await getDailySession(user._id, dayKey))?.status === SESSION_STATUS.COMPLETED) {
+    const info = await getInviteInfo(user, { dayKey, startedAt, timezone }, enough.get(key));
+    // Kundalik test bajarilgan bo'lsa, xabar faqat bugun katta test ochilgan bo'lsa kerak
+    info.dailyDone = (await getDailySession(user._id, dayKey))?.status === SESSION_STATUS.COMPLETED;
+    if (info.dailyDone && !info.exam) {
       await finishDelivery(user._id, dayKey, 'skipped', { reason: 'done' });
       continue;
     }
-    const info = await getInviteInfo(user._id, { dayKey, startedAt, timezone }, enough.get(key));
     try {
       await send(user, info);
     } catch (err) {

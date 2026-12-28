@@ -1,8 +1,9 @@
 // Sana hisoblari. Server qaysi vaqt zonasida turganidan qat'i nazar, `timeZone` bo'yicha ishlaydi.
-const { DAILY_START_MINUTE } = require('../config/constants');
+const { DAILY_START_MINUTE, EXAM_EVERY_DAYS } = require('../config/constants');
 
 const MINUTE = 60 * 1000;
 const DAY_MINUTES = 24 * 60;
+const DAY = DAY_MINUTES * MINUTE;
 
 function localParts(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -31,6 +32,29 @@ function dailySlot(now, timeZone) {
   return { dayKey: `${s.year}-${s.month}-${s.day}`, minutesSince, startedAt };
 }
 
+// "2026-12-25" + 10 -> "2027-01-04". Kun kaliti vaqt zonasiga bog'liq emas, shuning uchun UTC'da hisoblanadi
+const addDays = (dayKey, days) => new Date(Date.parse(dayKey) + days * DAY).toISOString().slice(0, 10);
+
+/**
+ * Foydalanuvchining katta test davri. Alohida jadval yo'q: hammasi qo'shilgan kundan hisoblanadi.
+ * number      — hozir ochiq katta test raqami, 0: birinchisi hali ochilmagan
+ * opensToday  — shu test aynan bugun ochildi
+ * nextDayKey  — keyingisi ochiladigan kun. O'shangacha hozirgisini yechish mumkin
+ */
+function examCycle(joinedAt, now, timeZone) {
+  const joined = dailySlot(joinedAt, timeZone).dayKey;
+  const days = Math.max(0, Math.round((Date.parse(dailySlot(now, timeZone).dayKey) - Date.parse(joined)) / DAY));
+  const number = Math.floor(days / EXAM_EVERY_DAYS);
+  return {
+    number,
+    opensToday: number > 0 && days % EXAM_EVERY_DAYS === 0,
+    nextDayKey: addDays(joined, (number + 1) * EXAM_EVERY_DAYS),
+  };
+}
+
+// "2026-12-24" -> "24.12.2026"
+const formatDayKey = (dayKey) => dayKey.split('-').reverse().join('.');
+
 // "24.12.2026"
 function formatDate(date, timeZone) {
   const p = localParts(date, timeZone);
@@ -43,4 +67,4 @@ function formatDateTime(date, timeZone) {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
 
-module.exports = { dailySlot, formatDate, formatDateTime };
+module.exports = { dailySlot, addDays, examCycle, formatDayKey, formatDate, formatDateTime };

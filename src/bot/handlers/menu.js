@@ -7,18 +7,19 @@ const stats = require('../../services/statsService');
 const { getDailySession } = require('../../services/testService');
 const showCategoryPicker = require('./picker');
 const { showSettings } = require('./settings');
-const { handleStartTest, handleDaily, showPractice } = require('./test');
+const { handleStartTest, handleDaily, handleExam, showPractice } = require('./test');
 
 const HELP =
   '<b>DevMind yordam</b>\n\n' +
   `<b>${MENU.DAILY}</b>: har kuni 20 ta savol. Yangi test soat 06:00 da ochiladi (Toshkent vaqti).\n` +
   `<b>${MENU.PRACTICE}</b>: istalgan paytda bitta yo'nalish yoki tanlanganlar bo'yicha test.\n` +
+  `<b>${MENU.EXAM}</b>: har 10 kunda 50 tagacha savol. Avval xato qilgan savollaringiz qaytadi.\n` +
   `<b>${MENU.RESULTS}</b>: testlar tarixi, aniqlik va oxirgi xatolar.\n` +
   `<b>${MENU.LEVEL}</b>: yo'nalishlar bo'yicha daraja va zaif mavzular. Birinchi test darajani aniqlaydi, keyingilari shu darajaga moslanadi.\n` +
   `<b>${MENU.SETTINGS}</b>: yo'nalishlar va kundalik xabar.\n\n` +
   "Testni «Pauza» bilan to'xtatishingiz mumkin. Javoblar saqlanadi, tugallanmagan test esa qolgan joyidan davom etadi. " +
   "Yangi test faqat oldingisi tugagach boshlanadi.\n\n" +
-  'Buyruqlar: /daily, /test, /results, /level, /settings, /menu, /help';
+  'Buyruqlar: /daily, /test, /exam, /results, /level, /settings, /menu, /help';
 
 const showMenu = (ctx) => ctx.reply("<b>Asosiy menyu</b>\nPastdagi tugmalardan birini tanlang.", { parse_mode: 'HTML', reply_markup: mainMenu });
 
@@ -58,6 +59,7 @@ function registerMenuHandlers(bot) {
     ['menu', [], showMenu],
     ['daily', [MENU.DAILY], handleDaily],
     ['test', [MENU.PRACTICE], showPractice],
+    ['exam', [MENU.EXAM], handleExam],
     ['results', [MENU.RESULTS, OLD_MENU.STATS], showResults],
     ['level', [MENU.LEVEL], showLevel],
     ['settings', [MENU.SETTINGS], showSettings],

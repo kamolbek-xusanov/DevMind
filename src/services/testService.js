@@ -4,13 +4,15 @@ const { Question, Topic, TestSession } = require('../models');
 const { getHistory, readAbility } = require('./statsService');
 const { pickQuestions } = require('./pickService');
 const { mixFor, EQUAL_MIX } = require('../utils/ability');
-const { TEST_SIZE, QUESTION_STATUS, SESSION_STATUS, SESSION_TYPE } = require('../config/constants');
+const { TEST_SIZE, EXAM_SIZE, QUESTION_STATUS, SESSION_STATUS, SESSION_TYPE } = require('../config/constants');
 
 const { IN_PROGRESS, COMPLETED } = SESSION_STATUS;
 
 const getOpenSession = (userId) => TestSession.findOne({ user: userId, status: IN_PROGRESS }).lean();
 
 const getDailySession = (userId, dayKey) => TestSession.findOne({ user: userId, dayKey }).lean();
+
+const getExamSession = (userId, examNumber) => TestSession.findOne({ user: userId, examNumber }).lean();
 
 const getSession = (userId, sessionId) => TestSession.findOne({ _id: sessionId, user: userId }).lean();
 
@@ -26,6 +28,12 @@ function readUsage(history) {
   return usage;
 }
 
+// Katta test takrorlash uchun: oxirgi marta xato qilingan savollar yangi savollardan ham oldin olinadi
+function mistakesFirst(usage) {
+  for (const [id, u] of usage) if (!u.isCorrect) usage.set(id, { ...u, count: -1 });
+  return usage;
+}
+
 const toItem = (q) => ({
   question: q._id,
   questionVersion: q.version,
@@ -38,19 +46,26 @@ const toItem = (q) => ({
   explanation: q.explanation,
 });
 
+// Shu kunning kundalik testi yoki shu raqamli katta test avval yaratilganmi
+async function findExisting(userId, { dayKey, examNumber }) {
+  const session = examNumber ? await getExamSession(userId, examNumber) : dayKey ? await getDailySession(userId, dayKey) : null;
+  return session && { type: examNumber ? 'exam_exists' : 'daily_exists', session };
+}
+
 /**
  * Daraja hali noma'lum bo'lsa, qaysi tugma bosilganidan qat'i nazar boshlang'ich test yaratiladi:
  * unda oson, o'rta va qiyin savollar teng. Keyingi testlar har bir yo'nalishdagi darajaga moslanadi.
  * @param {import('mongoose').Types.ObjectId} userId
  * @param {object[]} categories  tanlangan va faol yo'nalishlar
- * @param {string} [dayKey]    berilsa, shu kunning kundalik testi yaratiladi
- * @returns {{type: 'open'|'started', session} | {type: 'daily_exists', session} | {type: 'no_categories'} | {type: 'not_enough', available, missing}}
+ * @param {string} [options.dayKey]      berilsa, shu kunning kundalik testi yaratiladi
+ * @param {number} [options.examNumber]  berilsa, shu raqamli katta test yaratiladi (savol yetmasa, 50 tadan kam)
+ * @returns {{type: 'open'|'started', session} | {type: 'daily_exists'|'exam_exists', session} | {type: 'no_categories'} | {type: 'not_enough', available, missing}}
  */
-async function startTest(userId, categories, dayKey) {
+async function startTest(userId, categories, { dayKey, examNumber } = {}) {
   const open = await getOpenSession(userId);
   if (open) return { type: 'open', session: open };
-  const existing = dayKey && (await getDailySession(userId, dayKey));
-  if (existing) return { type: 'daily_exists', session: existing };
+  const existing = await findExisting(userId, { dayKey, examNumber });
+  if (existing) return existing;
   if (categories.length === 0) return { type: 'no_categories' };
 
   const categoryIds = categories.map((c) => c._id);
@@ -71,22 +86,25 @@ async function startTest(userId, categories, dayKey) {
   const history = await getHistory(userId);
   const { isPlaced, score, scoreOf } = readAbility(history);
   const mixOf = (category) => (isPlaced ? mixFor(scoreOf(category) ?? score) : EQUAL_MIX);
-  const items = pickQuestions(candidates, readUsage(history), TEST_SIZE, mixOf).map(toItem);
+  const isExam = isPlaced && Boolean(examNumber);
+  const usage = isExam ? mistakesFirst(readUsage(history)) : readUsage(history);
+  const items = pickQuestions(candidates, usage, isExam ? EXAM_SIZE : TEST_SIZE, mixOf).map(toItem);
   if (!isPlaced) items.sort((a, b) => a.difficulty - b.difficulty); // osondan qiyinga
 
+  let kind = {};
+  if (!isPlaced) kind = { type: SESSION_TYPE.PLACEMENT };
+  else if (examNumber) kind = { type: SESSION_TYPE.EXAM, examNumber };
+  else if (dayKey) kind = { type: SESSION_TYPE.DAILY, dayKey };
+
   try {
-    const session = await TestSession.create({
-      user: userId,
-      items,
-      ...(!isPlaced ? { type: SESSION_TYPE.PLACEMENT } : dayKey && { type: SESSION_TYPE.DAILY, dayKey }),
-    });
+    const session = await TestSession.create({ user: userId, items, ...kind });
     return { type: 'started', session: session.toObject() };
   } catch (err) {
     // 11000: parallel so'rov sessiyani allaqachon yaratgan (unique indeks to'xtatdi)
     if (err.code !== 11000) throw err;
     const session = await getOpenSession(userId);
     if (session) return { type: 'open', session };
-    return { type: 'daily_exists', session: await getDailySession(userId, dayKey) };
+    return findExisting(userId, { dayKey, examNumber });
   }
 }
 
@@ -222,6 +240,7 @@ function summarize(session) {
   }
   return {
     type: session.type,
+    examNumber: session.examNumber,
     total,
     correct,
     percent: Math.round((correct / total) * 100),
@@ -232,6 +251,7 @@ function summarize(session) {
 module.exports = {
   getOpenSession,
   getDailySession,
+  getExamSession,
   getSession,
   startTest,
   recordAnswer,

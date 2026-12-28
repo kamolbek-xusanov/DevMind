@@ -11,14 +11,14 @@ function shuffle(list) {
   return a;
 }
 
-// Yangi savol oldin. Hammasi ishlatilgan bo'lsa: kamroq chiqqani, keyin eskiroq testdagisi, keyin xato qilingani.
+// Yangi savol oldin (katta testda undan ham oldin xato qilingani, count: -1). Hammasi ishlatilgan bo'lsa: kamroq chiqqani, keyin eskiroq testdagisi, keyin xato qilingani.
 function compareUsage(a, b) {
   return a.count - b.count || a.last - b.last || Number(a.isCorrect) - Number(b.isCorrect);
 }
 const UNUSED = { count: 0, last: 0, isCorrect: false };
 
 // Ishlatilgan savolning "narxi": boshqa qiyinlikda yangi savol bo'lsa, o'shani olish foydaliroq bo'lishi mumkin
-const repeatCost = (usage) => (usage.count === 0 ? 0 : usage.isCorrect ? 1 : 0.5);
+const repeatCost = (usage) => (usage.count <= 0 ? 0 : usage.isCorrect ? 1 : 0.5);
 
 /**
  * Savollar yo'nalishlar orasida teng bo'linadi, qiyinlik esa har bir yo'nalishdagi bilimga qarab olinadi.
