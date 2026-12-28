@@ -53,10 +53,11 @@ function practiceKeyboard(categories, hasSelection) {
   return grid(keyboard, categories.map((c) => [c.name, `pr:${c._id}`])).text(...HOME);
 }
 
-const settingsKeyboard = (dailyEnabled) =>
+const settingsKeyboard = ({ daily, weekly }) =>
   new InlineKeyboard()
     .text("Yo'nalishlarni tanlash", 'set:cats').row()
-    .text(dailyEnabled ? "Kundalik xabarni o'chirish" : 'Kundalik xabarni yoqish', `set:daily:${dailyEnabled ? 0 : 1}`).row()
+    .text(daily ? "Kundalik xabarni o'chirish" : 'Kundalik xabarni yoqish', `set:daily:${daily ? 0 : 1}`).row()
+    .text(weekly ? "Haftalik hisobotni o'chirish" : 'Haftalik hisobotni yoqish', `set:weekly:${weekly ? 0 : 1}`).row()
     .text(...HOME);
 
 const resultsKeyboard = (hasMistakes) => {
@@ -86,7 +87,9 @@ const ADMIN_VIEWS = [
 ];
 
 const adminKeyboard = () =>
-  grid(new InlineKeyboard(), ADMIN_VIEWS.map(([text, view]) => [text, `ad:v:${view}`])).text("06:00 xabarini o'zimga yuborish", 'ad:invite');
+  grid(new InlineKeyboard(), ADMIN_VIEWS.map(([text, view]) => [text, `ad:v:${view}`]))
+    .text("06:00 xabarini o'zimga yuborish", 'ad:invite').row()
+    .text("Haftalik hisobotni o'zimga yuborish", 'ad:weekly');
 
 const adminBackKeyboard = (view) => new InlineKeyboard().text('Yangilash', `ad:v:${view}`).text('Orqaga', 'ad:v:home');
 

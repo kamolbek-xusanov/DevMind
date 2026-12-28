@@ -1,25 +1,26 @@
-// Har 15 soniyada kundalik test vaqti kelganini tekshiradi. Holat MongoDB'da turadi,
+// Har 15 soniyada rejali ishlar vaqti kelganini tekshiradi. Holat MongoDB'da turadi,
 // shuning uchun qayta ishga tushish yoki bir nechta nusxa xabarni takrorlamaydi.
 const logger = require('./utils/logger');
-const { runDaily } = require('./services/dailyService');
-const { dailySlot } = require('./utils/time');
 
-function createScheduler({ send, timezone, intervalMs = 15000, clock = () => new Date() }) {
+/**
+ * @param {{ name: string, run: ({now, shouldStop}) => Promise<null | {key, sent, completed}> }[]} jobs
+ *   run null qaytarsa: vaqti emas, tugagan yoki boshqa nusxa bajaryapti
+ */
+function createScheduler({ jobs, intervalMs = 15000, clock = () => new Date() }) {
   let timer = null;
   let current = null;
   let stopping = false;
-  let doneFor = null; // shu kun tugagani ma'lum bo'lsa, bazaga so'rov yuborilmaydi
 
   async function run() {
-    try {
-      const now = clock();
-      if (dailySlot(now, timezone).dayKey === doneFor) return;
-      const result = await runDaily({ send, now, timezone, shouldStop: () => stopping });
-      if (!result) return;
-      if (result.completed) doneFor = result.dayKey;
-      logger.info(`Kundalik test ${result.dayKey}: ${result.sent} ta xabar yuborildi${result.completed ? '' : ', davom etadi'}`);
-    } catch (err) {
-      logger.error('Kundalik test yuborishda xato:', err.message);
+    for (const job of jobs) {
+      if (stopping) return;
+      try {
+        const result = await job.run({ now: clock(), shouldStop: () => stopping });
+        if (result) logger.info(`${job.name} ${result.key}: ${result.sent} ta xabar yuborildi${result.completed ? '' : ', davom etadi'}`);
+      } catch (err) {
+        // Bitta ishdagi xato qolganlarini to'xtatmaydi
+        logger.error(`${job.name} yuborishda xato:`, err.message);
+      }
     }
   }
 

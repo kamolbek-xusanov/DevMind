@@ -29,4 +29,6 @@ const setBlocked = (telegramId, isBlocked = true) => User.updateOne({ telegramId
 
 const setDailyEnabled = (userId, dailyEnabled) => User.updateOne({ _id: userId }, { $set: { dailyEnabled } });
 
-module.exports = { upsertFromTelegram, setBlocked, setDailyEnabled };
+const setWeeklyEnabled = (userId, weeklyEnabled) => User.updateOne({ _id: userId }, { $set: { weeklyEnabled } });
+
+module.exports = { upsertFromTelegram, setBlocked, setDailyEnabled, setWeeklyEnabled };

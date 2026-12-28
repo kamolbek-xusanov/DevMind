@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
-// Kundalik test xabari holati. (user, dayKey) unique: xabar bir kunda ikki marta yuborilmaydi.
+// Rejali xabar holati. (user, dayKey) unique: bitta xabar ikki marta yuborilmaydi.
+// dayKey: kundalik testda "2027-01-03", haftalik hisobotda "weekly:2027-01-03".
 //  sending — band qilindi. Jarayon shu paytda o'lsa, xabar ketgan-ketmagani noma'lum,
 //            shuning uchun qayta yuborilmaydi (takror xabardan ko'ra xavfsizroq).
 //  sent    — Telegram qabul qildi

@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema(
 
     // Kundalik test xabari. Eski hujjatlarda bu maydon yo'q, u "yoqilgan" deb qabul qilinadi
     dailyEnabled: { type: Boolean, default: true },
+    // Yakshanba kungi haftalik hisobot (eski hujjatlarda yo'q: "yoqilgan")
+    weeklyEnabled: { type: Boolean, default: true },
     // Foydalanuvchi botni bloklagan bo'lsa, unga xabar yuborilmaydi
     isBlocked: { type: Boolean, default: false },
 

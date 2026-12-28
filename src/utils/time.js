@@ -19,18 +19,24 @@ function localParts(date, timeZone) {
 }
 
 /**
- * Berilgan paytga tegishli kundalik test kuni.
- * dayKey       — "YYYY-MM-DD", 06:00 da almashadi
- * minutesSince — shu kunning 06:00 idan beri o'tgan daqiqalar
- * startedAt    — shu 06:00 ning aniq vaqti
+ * Har kuni `startMinute` da boshlanadigan davr (masalan, 06:00 yoki 20:00).
+ * dayKey       — "YYYY-MM-DD", shu daqiqada almashadi
+ * minutesSince — davr boshidan beri o'tgan daqiqalar
+ * startedAt    — davr boshining aniq vaqti
  */
-function dailySlot(now, timeZone) {
+function slotAt(now, timeZone, startMinute) {
   const p = localParts(now, timeZone);
-  const minutesSince = (Number(p.hour) * 60 + Number(p.minute) - DAILY_START_MINUTE + DAY_MINUTES) % DAY_MINUTES;
+  const minutesSince = (Number(p.hour) * 60 + Number(p.minute) - startMinute + DAY_MINUTES) % DAY_MINUTES;
   const startedAt = new Date(Math.floor(now.getTime() / MINUTE) * MINUTE - minutesSince * MINUTE);
   const s = localParts(startedAt, timeZone);
   return { dayKey: `${s.year}-${s.month}-${s.day}`, minutesSince, startedAt };
 }
+
+// Kundalik test kuni: 06:00 da almashadi
+const dailySlot = (now, timeZone) => slotAt(now, timeZone, DAILY_START_MINUTE);
+
+// Hafta kuni: 0 — yakshanba, 1 — dushanba ...
+const weekdayOf = (dayKey) => new Date(dayKey).getUTCDay();
 
 // "2026-12-25" + 10 -> "2027-01-04". Kun kaliti vaqt zonasiga bog'liq emas, shuning uchun UTC'da hisoblanadi
 const addDays = (dayKey, days) => new Date(Date.parse(dayKey) + days * DAY).toISOString().slice(0, 10);
@@ -67,4 +73,4 @@ function formatDateTime(date, timeZone) {
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
 
-module.exports = { dailySlot, addDays, examCycle, formatDayKey, formatDate, formatDateTime };
+module.exports = { slotAt, dailySlot, weekdayOf, addDays, examCycle, formatDayKey, formatDate, formatDateTime };

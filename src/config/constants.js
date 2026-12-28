@@ -30,6 +30,15 @@ module.exports = Object.freeze({
   // Server 06:00 da o'chiq bo'lsa, xabar shu muddat ichida kechikib yuboriladi (22:00 gacha)
   DAILY_WINDOW_MINUTES: 16 * 60,
 
+  // Haftalik hisobot: yakshanba (0) 20:00, server o'chiq bo'lsa 23:00 gacha kechikib boradi
+  WEEKLY_WEEKDAY: 0,
+  WEEKLY_START_MINUTE: 20 * 60,
+  WEEKLY_WINDOW_MINUTES: 3 * 60,
+
+  // Zaif mavzu: kamida 3 ta javob va 60% dan past natija
+  WEAK_MIN_ANSWERS: 3,
+  WEAK_BELOW: 60,
+
   // Bilim darajasi shu sondan kam javobda hisoblanmaydi, ko'pi bilan oxirgi 100 javob olinadi
   LEVEL_MIN_ANSWERS: 20,
   LEVEL_MAX_ANSWERS: 100,

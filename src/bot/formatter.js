@@ -164,6 +164,24 @@ function formatLevel({ answered, missing, score, level, categories, weak }) {
   return text;
 }
 
+const signed = (n) => (n > 0 ? `+${n}` : String(n));
+
+// Yakshanba kungi hisobot. report: weeklyService.getWeeklyReport natijasi
+function formatWeekly(user, { from, to, answered, correct, percent, completed, dailyDays, previous, weak }) {
+  let text =
+    `<b>Haftalik hisobot</b>\n${escapeHtml(user.firstName || "Do'stim")}, ${formatDayKey(from)} - ${formatDayKey(to)}\n\n` +
+    `Tugatilgan testlar: ${completed}\nKundalik testlar: ${dailyDays}/7 kun\n` +
+    `Javoblar: ${answered}, to'g'ri: <b>${correct}</b> (${percent}%)`;
+  if (answered === 0) return `${text}\n\nBu hafta javob bo'lmagan.`;
+  if (previous) text += `\nO'tgan haftaga nisbatan aniqlik: <b>${signed(percent - previous.percent)}%</b> (${previous.percent}% edi)`;
+  if (weak.length) {
+    text += `\n\n<b>Kelasi hafta shularni takrorlang:</b>\n${weak
+      .map((t) => `• ${escapeHtml(t.category)}: ${escapeHtml(t.topic)} (${t.percent}%)`)
+      .join('\n')}`;
+  }
+  return text;
+}
+
 // 06:00 dagi xabar. Har kuni boshqa jumla: bir xil matn tez ko'nikma bo'lib, o'qilmay qoladi.
 const INVITES = [
   "Kunni 20 ta savol bilan boshlang. O'rtacha 10 daqiqa ketadi.",
@@ -198,6 +216,7 @@ module.exports = {
   examNotYet,
   examDone,
   formatInvite,
+  formatWeekly,
   LETTERS,
   rich,
   visibleLength,

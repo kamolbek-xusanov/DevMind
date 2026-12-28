@@ -16,7 +16,7 @@ const HELP =
   `<b>${MENU.EXAM}</b>: har 10 kunda 50 tagacha savol. Avval xato qilgan savollaringiz qaytadi.\n` +
   `<b>${MENU.RESULTS}</b>: testlar tarixi, aniqlik va oxirgi xatolar.\n` +
   `<b>${MENU.LEVEL}</b>: yo'nalishlar bo'yicha daraja va zaif mavzular. Birinchi test darajani aniqlaydi, keyingilari shu darajaga moslanadi.\n` +
-  `<b>${MENU.SETTINGS}</b>: yo'nalishlar va kundalik xabar.\n\n` +
+  `<b>${MENU.SETTINGS}</b>: yo'nalishlar, kundalik xabar va haftalik hisobot.\n\n` +
   "Testni «Pauza» bilan to'xtatishingiz mumkin. Javoblar saqlanadi, tugallanmagan test esa qolgan joyidan davom etadi. " +
   "Yangi test faqat oldingisi tugagach boshlanadi.\n\n" +
   'Buyruqlar: /daily, /test, /exam, /results, /level, /settings, /menu, /help';

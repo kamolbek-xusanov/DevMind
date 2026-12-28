@@ -7,12 +7,11 @@ const {
   LEVEL_MAX_ANSWERS,
   CATEGORY_MIN_ANSWERS,
   CATEGORY_MAX_ANSWERS,
+  WEAK_MIN_ANSWERS,
+  WEAK_BELOW,
 } = require('../config/constants');
 const { abilityScore } = require('../utils/ability');
 const { levelOf, percentOf } = require('../utils/level');
-
-const WEAK_MIN_ANSWERS = 3;
-const WEAK_BELOW = 60;
 
 const isCorrect = { $cond: ['$items.isCorrect', 1, 0] };
 

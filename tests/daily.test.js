@@ -4,6 +4,8 @@ const { describe, test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { GrammyError, HttpError } = require('grammy');
 const { createScheduler } = require('../src/scheduler');
+const { runDaily } = require('../src/services/dailyService');
+const { job } = require('../src/jobs');
 const { sendDailyInvite } = require('../src/bot/handlers/test');
 const { MENU } = require('../src/bot/keyboards');
 const { dailySlot } = require('../src/utils/time');
@@ -14,7 +16,7 @@ const today = () => dailySlot(new Date(), timezone).dayKey;
 
 // Har chaqiruv — alohida "server nusxasi"
 function instance(send, now) {
-  return createScheduler({ send, timezone, clock: () => now });
+  return createScheduler({ jobs: [job('Kundalik test', runDaily, { send, timezone })], clock: () => now });
 }
 
 async function setup(ids = [1, 2, 3]) {

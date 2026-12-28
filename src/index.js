@@ -7,9 +7,10 @@ const mongoose = require('mongoose');
 const { connectDb, disconnectDb } = require('./config/db');
 const { createBot } = require('./bot/bot');
 const models = require('./models');
-const { deliverPendingFeedback, deliverPendingResults, sendDailyInvite } = require('./bot/handlers/test');
+const { deliverPendingFeedback, deliverPendingResults } = require('./bot/handlers/test');
 const { releaseAllResultLocks } = require('./services/testService');
 const { createScheduler } = require('./scheduler');
+const { createJobs } = require('./jobs');
 const { createServer, WEBHOOK_PATH } = require('./server');
 
 const SHUTDOWN_LIMIT_MS = 25000; // Render SIGTERM dan keyin 30 soniya kutadi
@@ -43,10 +44,7 @@ async function main() {
   await Promise.all(Object.values(models).map((m) => m.init()));
 
   const bot = createBot();
-  const scheduler = createScheduler({
-    timezone: config.timezone,
-    send: (user, info) => sendDailyInvite(bot.api, user, info),
-  });
+  const scheduler = createScheduler({ jobs: createJobs(bot.api, config.timezone) });
   let server = null;
   let healthServer = null;
 

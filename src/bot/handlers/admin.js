@@ -7,7 +7,9 @@ const { recentErrors } = require('../../utils/logger');
 const { formatDateTime } = require('../../utils/time');
 const { escapeHtml } = require('../../utils/html');
 const { previewInvite } = require('../../services/dailyService');
+const { previewWeekly } = require('../../services/weeklyService');
 const { sendDailyInvite } = require('./test');
+const { sendWeeklyReport } = require('./reports');
 
 const VIEWS = {
   async home() {
@@ -96,6 +98,11 @@ function registerAdminHandlers(bot) {
   admin.callbackQuery('ad:invite', async (ctx) => {
     await ctx.answerCallbackQuery({ text: 'Yuborildi' }).catch(() => {});
     await sendDailyInvite(ctx.api, ctx.user, await previewInvite(ctx.user, config.timezone));
+  });
+
+  admin.callbackQuery('ad:weekly', async (ctx) => {
+    await ctx.answerCallbackQuery({ text: 'Yuborildi' }).catch(() => {});
+    await sendWeeklyReport(ctx.api, ctx.user, await previewWeekly(ctx.user, config.timezone));
   });
 
   // Oxirgi raqam — kerakli holat: takroriy bosish yo'nalishni qayta yopib-ochib yubormaydi

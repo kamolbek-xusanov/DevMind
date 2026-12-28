@@ -162,6 +162,10 @@ describe('interfeys', () => {
     assert.match(edits(t).at(-1).payload.text, /o'chirilgan/);
     await t.press(1, 'set:daily:1', screen.id);
     assert.equal((await h.User.findOne({ telegramId: 1 })).dailyEnabled, true);
+    await t.press(1, 'set:weekly:0', screen.id);
+    const user = await h.User.findOne({ telegramId: 1 });
+    assert.deepEqual([user.dailyEnabled, user.weeklyEnabled], [true, false]);
+    assert.match(edits(t).at(-1).payload.text, /06:00\): yoqilgan\nHaftalik hisobot \(yakshanba 20:00\): o'chirilgan/);
   });
 
   test('bir xil update ikki marta kelsa, bir marta ishlanadi', async () => {
@@ -226,7 +230,7 @@ describe('admin', () => {
     assert.match(lastText(t, ADMIN), /Admin paneli[^]*Foydalanuvchilar: 2/);
     const home = t.last(ADMIN);
     const expected = { users: /Jami: 2/, questions: /Faol: 20[^]*Oson: 20/, categories: /Ochiq · Cat a: 1 mavzu, 20 savol/, tests: /Tugagan: 0/, system: /MongoDB: ulangan/ };
-    assert.equal(home.data.length, 6);
+    assert.equal(home.data.length, 7);
     for (const data of home.data.filter((d) => d.startsWith('ad:v:'))) {
       await t.press(ADMIN, data, home.id);
       assert.match(edits(t).at(-1).payload.text, expected[data.split(':')[2]], data);
@@ -236,8 +240,11 @@ describe('admin', () => {
     await t.press(ADMIN, 'ad:invite', home.id);
     assert.match(lastText(t, ADMIN), /Kundalik test vaqti keldi/);
     assert.equal(t.sent(1).length, before);
+    await t.press(ADMIN, 'ad:weekly', home.id);
+    assert.match(lastText(t, ADMIN), /Haftalik hisobot/);
     assert.equal(await h.DailyDelivery.countDocuments(), 0);
     await t.press(1, 'ad:invite', 5);
+    await t.press(1, 'ad:weekly', 5);
     assert.equal(t.sent(1).length, before, 'oddiy user ishlata olmaydi');
   });
 
