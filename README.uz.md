@@ -7,10 +7,13 @@ Dasturchilar bilimini muntazam tekshiradigan va mustahkamlaydigan Telegram bot.
 - **Boshlang'ich test.** Yangi foydalanuvchi avval 20 ta aralash savol (oson, o'rta, qiyin) yechadi. Daraja shundan aniqlanadi.
 - **Darajaga mos savollar.** Har bir yo'nalishning o'z darajasi bor. Daraja o'zgarsa, savollar qiyinligi ham o'zgaradi (`src/utils/ability.js`, `src/services/pickService.js`).
 - **Kundalik test.** Har kuni 06:00 da (Asia/Tashkent) xabar keladi. Testda 20 ta savol bor, bir kunda bitta kundalik test bo'ladi.
+- **Katta test.** Har 10 kunda (qo'shilgan kundan sanaladi) 50 tagacha savol. Avval xato qilingan savollar qaytadi, natija oldingi katta test bilan solishtiriladi. Test 10 kun ochiq turadi.
+- **Haftalik hisobot.** Yakshanba 20:00 da: aniqlik, o'tgan haftaga nisbatan farq, kundalik testlar soni, zaif mavzular. Shu hafta javob bermagan odamga bormaydi.
 - **Bilimni tekshirish.** Istalgan paytda bitta yo'nalish yoki tanlangan yo'nalishlar bo'yicha 20 savollik test.
 - **Izohlar.** Har javobdan keyin to'g'ri javob sababi va tanlangan noto'g'ri variantning xatosi ko'rsatiladi.
 - **Natijalar va daraja.** Aniqlik foizi, testlar tarixi, yo'nalishlar bo'yicha natija, zaif mavzular.
 - **Admin paneli.** Statistika, tizim holati, yo'nalishlarni ochish va yopish.
+- **Admin xulosasi.** Har kuni 21:00 da adminga kun raqamlari va e'tibor talab qiladigan ishlar: yetib bormagan xabarlar, xatolar, savoli kam yo'nalishlar, qoralamalar.
 
 15 yo'nalish, 94 mavzu, 351 savol bor. To'liq jadval: [docs/SAVOLLAR.md](docs/SAVOLLAR.md).
 
@@ -112,7 +115,7 @@ Keyin: `npm run questions:report`, `npm test`, `npm run seed`.
 npm test
 ```
 
-Ishlab turgan MongoDB kerak: `mongodb://127.0.0.1:27017/devmind_test`. Boshqa manzil uchun `TEST_MONGODB_URI` ni bering. Testlar shu bazani **o'chiradi**, shuning uchun nomi `_test` bilan tugashi shart. Telegram o'rniga soxta API ishlatiladi, haqiqiy tokeningiz ishlatilmaydi.
+Ishlab turgan MongoDB kerak: `mongodb://127.0.0.1:27017/devmind_test`. Boshqa manzil uchun `TEST_MONGODB_URI` ni bering. Har bir test fayli alohida baza ochadi (masalan, `devmind_daily_test`) va uni **o'chiradi**, shuning uchun nom `_test` bilan tugashi shart. Telegram o'rniga soxta API ishlatiladi, haqiqiy tokeningiz ishlatilmaydi.
 
 | Fayl | Nimani tekshiradi |
 |---|---|
@@ -122,6 +125,8 @@ Ishlab turgan MongoDB kerak: `mongodb://127.0.0.1:27017/devmind_test`. Boshqa ma
 | `bot.test.js`, `resume-result.test.js` | Test oqimi, pauza, davom ettirish, yetib bormagan xabarlar |
 | `interface.test.js` | Menyu, tugmalar, statistika, sozlamalar, admin huquqi, baza uzilishi |
 | `daily.test.js` | 06:00, takrorlanmaslik, bir nechta nusxa, xatolar |
+| `exam.test.js` | Katta test: davr, savol tanlash, takrorlanmaslik |
+| `weekly.test.js`, `digest.test.js` | Haftalik hisobot va admin xulosasi |
 | `server.test.js` | Webhook kodlari, maxfiy kalit, toza to'xtash |
 | `e2e.test.js`, `webhook-e2e.test.js` | Seed va botning to'liq jarayoni, qayta ishga tushish |
 
@@ -165,7 +170,8 @@ Har bir admin buyrug'i va tugmasida ruxsat tekshiriladi. Boshqalar uchun `/admin
 | Bir savolga ikki javob | Shartli atomik `findOneAndUpdate` |
 | Ikkita faol test | `testsessions` da partial unique indeks (`user`) |
 | Bir kunda ikki kundalik test | Unique indeks (`user`, `dayKey`) |
-| 06:00 xabari ikki marta | `jobruns` qulfi va `dailydeliveries` da unique (`user`, `dayKey`) |
+| Bitta katta testni ikki marta yechish | Unique indeks (`user`, `examNumber`) |
+| Rejali xabar ikki marta | `jobruns` qulfi va `dailydeliveries` da unique (`user`, `dayKey`) |
 | Telegram update'ni takrorlaydi | `processedupdates` |
 
 **Kundalik kun** 06:00 da almashadi: soat 05:59 da boshlangan test kechagi kunga yoziladi.
@@ -183,10 +189,11 @@ render.yaml              Render sozlamalari
 src/
   index.js               ishga tushish va to'xtash
   server.js              webhook va /health
-  scheduler.js           06:00 tekshiruvi
+  scheduler.js           har 15 soniyada rejali ishlarni tekshiradi
+  jobs.js                kundalik test, haftalik hisobot, admin xulosasi
   config/                ENV, baza ulanishi, o'zgarmaslar
   models/                MongoDB sxemalari
-  services/              mantiq: test, statistika, kundalik xabar, admin
+  services/              mantiq: test, statistika, rejali xabarlar, admin
   bot/                   grammY: handlerlar, tugmalar, matnlar, middleware
   seeds/                 seed, savollar banki, parser, hisobot
   utils/                 vaqt, daraja, log, HTML

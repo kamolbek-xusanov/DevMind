@@ -215,7 +215,7 @@ describe('admin', () => {
     const t = h.makeBot();
     await t.text(1, '/admin');
     assert.match(lastText(t, 1), /Tushunmadim/);
-    for (const data of ['ad:v:home', 'ad:v:users', 'ad:v:questions', 'ad:v:categories', 'ad:v:tests', 'ad:v:system', `ad:c:${c._id}:0`]) {
+    for (const data of ['ad:v:home', 'ad:v:users', 'ad:v:questions', 'ad:v:categories', 'ad:v:tests', 'ad:v:system', 'ad:v:digest', `ad:c:${c._id}:0`]) {
       await t.press(1, data, 5);
     }
     assert.equal(edits(t).length, 0);
@@ -229,8 +229,8 @@ describe('admin', () => {
     await t.text(ADMIN, '/admin');
     assert.match(lastText(t, ADMIN), /Admin paneli[^]*Foydalanuvchilar: 2/);
     const home = t.last(ADMIN);
-    const expected = { users: /Jami: 2/, questions: /Faol: 20[^]*Oson: 20/, categories: /Ochiq · Cat a: 1 mavzu, 20 savol/, tests: /Tugagan: 0/, system: /MongoDB: ulangan/ };
-    assert.equal(home.data.length, 7);
+    const expected = { users: /Jami: 2/, questions: /Faol: 20[^]*Oson: 20/, categories: /Ochiq · Cat a: 1 mavzu, 20 savol/, tests: /Tugagan: 0/, system: /MongoDB: ulangan/, digest: /Kunlik xulosa[^]*Yangi foydalanuvchilar: 2/ };
+    assert.equal(home.data.length, 8);
     for (const data of home.data.filter((d) => d.startsWith('ad:v:'))) {
       await t.press(ADMIN, data, home.id);
       assert.match(edits(t).at(-1).payload.text, expected[data.split(':')[2]], data);

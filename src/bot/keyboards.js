@@ -84,12 +84,15 @@ const ADMIN_VIEWS = [
   ["Yo'nalishlar", 'categories'],
   ['Testlar', 'tests'],
   ['Tizim holati', 'system'],
+  ['Kunlik xulosa', 'digest'],
 ];
 
 const adminKeyboard = () =>
   grid(new InlineKeyboard(), ADMIN_VIEWS.map(([text, view]) => [text, `ad:v:${view}`]))
     .text("06:00 xabarini o'zimga yuborish", 'ad:invite').row()
     .text("Haftalik hisobotni o'zimga yuborish", 'ad:weekly');
+
+const digestKeyboard = () => new InlineKeyboard().text('Admin paneli', 'ad:v:home');
 
 const adminBackKeyboard = (view) => new InlineKeyboard().text('Yangilash', `ad:v:${view}`).text('Orqaga', 'ad:v:home');
 
@@ -129,6 +132,7 @@ module.exports = {
   levelKeyboard,
   dailyKeyboard,
   adminKeyboard,
+  digestKeyboard,
   adminBackKeyboard,
   adminCategoriesKeyboard,
   answerKeyboard,

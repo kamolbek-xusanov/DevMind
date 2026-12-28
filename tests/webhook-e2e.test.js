@@ -10,10 +10,10 @@ const { MENU } = require('../src/bot/keyboards');
 const secret = 'e2e_secret_0123456789';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitFor(fn, what) {
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 1000; i++) {
     const value = await fn();
     if (value) return value;
-    await sleep(50);
+    await sleep(10);
   }
   throw new Error(`kutish vaqti tugadi: ${what}`);
 }

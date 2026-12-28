@@ -12,10 +12,10 @@ const root = path.join(__dirname, '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1500; i++) {
     const value = await fn();
     if (value) return value;
-    await sleep(50);
+    await sleep(10);
   }
   throw new Error('kutish vaqti tugadi');
 }
@@ -43,7 +43,7 @@ test('seed, db:check va bot qayta ishga tushganda progress', { timeout: 120000 }
       res.setHeader('content-type', 'application/json');
       if (method === 'getMe') return reply({ id: 1, is_bot: true, first_name: 'D', username: 'fake_bot' });
       if (method === 'getUpdates') {
-        if (!queue.length) await sleep(50);
+        if (!queue.length) await sleep(10);
         return reply(queue.splice(0));
       }
       if (method === 'sendMessage') {

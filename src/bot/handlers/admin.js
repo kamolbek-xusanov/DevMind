@@ -7,6 +7,8 @@ const { recentErrors } = require('../../utils/logger');
 const { formatDateTime } = require('../../utils/time');
 const { escapeHtml } = require('../../utils/html');
 const { previewInvite } = require('../../services/dailyService');
+const { getDigest } = require('../../services/digestService');
+const { formatDigest } = require('../formatter');
 const { previewWeekly } = require('../../services/weeklyService');
 const { sendDailyInvite } = require('./test');
 const { sendWeeklyReport } = require('./reports');
@@ -71,6 +73,10 @@ const VIEWS = {
       `<b>Oxirgi xatolar</b>\n${errors.join('\n') || "yo'q"}`;
     return [text, keyboards.adminBackKeyboard('system')];
   },
+
+  async digest() {
+    return [formatDigest(await getDigest(new Date(), config.timezone), config.timezone), keyboards.adminBackKeyboard('digest')];
+  },
 };
 
 async function editView(ctx, view) {
@@ -89,7 +95,7 @@ function registerAdminHandlers(bot) {
     await ctx.reply(text, { parse_mode: 'HTML', reply_markup });
   });
 
-  admin.callbackQuery(/^ad:v:(home|users|questions|categories|tests|system)$/, async (ctx) => {
+  admin.callbackQuery(/^ad:v:(home|users|questions|categories|tests|system|digest)$/, async (ctx) => {
     await ctx.answerCallbackQuery().catch(() => {});
     await editView(ctx, ctx.match[1]);
   });

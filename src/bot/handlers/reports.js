@@ -8,4 +8,10 @@ const sendWeeklyReport = (api, user, report) =>
     reply_markup: keyboards.levelKeyboard(),
   });
 
-module.exports = { sendWeeklyReport };
+const sendDigest = (api, user, digest, timezone) =>
+  api.sendMessage(user.telegramId, format.formatDigest(digest, timezone), {
+    parse_mode: 'HTML',
+    reply_markup: keyboards.digestKeyboard(),
+  });
+
+module.exports = { sendWeeklyReport, sendDigest };

@@ -1,6 +1,6 @@
 // Savol, izoh va natijani Telegram HTML formatiga o'tkazadi.
 const { escapeHtml } = require('../utils/html');
-const { formatDate, formatDayKey } = require('../utils/time');
+const { formatDate, formatDateTime, formatDayKey } = require('../utils/time');
 const { SESSION_TYPE, TEST_SIZE, EXAM_SIZE, EXAM_EVERY_DAYS } = require('../config/constants');
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -182,6 +182,18 @@ function formatWeekly(user, { from, to, answered, correct, percent, completed, d
   return text;
 }
 
+// Adminga har kuni 21:00 da boradigan xulosa. digest: digestService.getDigest natijasi
+function formatDigest({ at, newUsers, activeUsers, completed, daily, attention }, timezone) {
+  return (
+    `<b>Kunlik xulosa</b>\n${formatDateTime(at, timezone)}, oxirgi 24 soat\n\n` +
+    `Yangi foydalanuvchilar: ${newUsers}\nFaol foydalanuvchilar: ${activeUsers}\nTugatilgan testlar: ${completed}\n` +
+    `Kundalik xabar: ${daily.sent} ta yuborildi, xato ${daily.failed}, noaniq ${daily.unknown}\n\n` +
+    (attention.length
+      ? `<b>E'tibor kerak:</b>\n${attention.map((line) => `• ${escapeHtml(line)}`).join('\n')}`
+      : "Hammasi joyida, shoshilinch ish yo'q.")
+  );
+}
+
 // 06:00 dagi xabar. Har kuni boshqa jumla: bir xil matn tez ko'nikma bo'lib, o'qilmay qoladi.
 const INVITES = [
   "Kunni 20 ta savol bilan boshlang. O'rtacha 10 daqiqa ketadi.",
@@ -217,6 +229,7 @@ module.exports = {
   examDone,
   formatInvite,
   formatWeekly,
+  formatDigest,
   LETTERS,
   rich,
   visibleLength,

@@ -44,7 +44,7 @@ async function main() {
   await Promise.all(Object.values(models).map((m) => m.init()));
 
   const bot = createBot();
-  const scheduler = createScheduler({ jobs: createJobs(bot.api, config.timezone) });
+  const scheduler = createScheduler({ jobs: createJobs(bot.api, config) });
   let server = null;
   let healthServer = null;
 

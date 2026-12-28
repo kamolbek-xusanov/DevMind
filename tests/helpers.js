@@ -27,9 +27,14 @@ const errorHandler = require('../src/bot/middlewares/errorHandler');
 
 const connect = () => mongoose.connect(URI, { serverSelectionTimeoutMS: 5000 });
 
+// Birinchi marta baza o'chirilib, indekslar yaratiladi. Keyin faqat hujjatlar tozalanadi: bu ancha tez
+let prepared = false;
 async function reset() {
+  if (prepared) return Promise.all(Object.values(models).map((m) => m.deleteMany({})));
   await mongoose.connection.dropDatabase();
   await Promise.all(Object.values(models).map((m) => m.createIndexes()));
+  prepared = true;
+  return undefined;
 }
 
 async function addCategory(slug, count, { isActive = true } = {}) {

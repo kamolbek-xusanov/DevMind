@@ -35,6 +35,10 @@ module.exports = Object.freeze({
   WEEKLY_START_MINUTE: 20 * 60,
   WEEKLY_WINDOW_MINUTES: 3 * 60,
 
+  // Admin uchun kunlik xulosa: 21:00, server o'chiq bo'lsa 23:59 gacha
+  DIGEST_START_MINUTE: 21 * 60,
+  DIGEST_WINDOW_MINUTES: 179,
+
   // Zaif mavzu: kamida 3 ta javob va 60% dan past natija
   WEAK_MIN_ANSWERS: 3,
   WEAK_BELOW: 60,
