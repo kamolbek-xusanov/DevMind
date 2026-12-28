@@ -1,194 +1,124 @@
 # DevMind
 
-Dasturchilar bilimini muntazam tekshiradigan va mustahkamlaydigan Telegram bot.
+A Telegram bot that helps developers keep their knowledge fresh. It sends a daily 20-question test, explains every answer and adapts the difficulty to the user. The bot and its questions are in Uzbek.
 
-## Bot nima qiladi?
+**Question bank:** 351 questions, 94 topics, 15 subjects, including JavaScript, TypeScript, Node.js, NestJS, PostgreSQL, MongoDB and algorithms.
 
-- **Boshlang'ich test.** Yangi foydalanuvchi avval 20 ta aralash savol (oson, o'rta, qiyin) yechadi. Daraja shundan aniqlanadi.
-- **Darajaga mos savollar.** Har bir yo'nalishning o'z darajasi bor. Daraja o'zgarsa, savollar qiyinligi ham o'zgaradi (`src/utils/ability.js`, `src/services/pickService.js`).
-- **Kundalik test.** Har kuni 06:00 da (Asia/Tashkent) xabar keladi. Testda 20 ta savol bor, bir kunda bitta kundalik test bo'ladi.
-- **Bilimni tekshirish.** Istalgan paytda bitta yo'nalish yoki tanlangan yo'nalishlar bo'yicha 20 savollik test.
-- **Izohlar.** Har javobdan keyin to'g'ri javob sababi va tanlangan noto'g'ri variantning xatosi ko'rsatiladi.
-- **Natijalar va daraja.** Aniqlik foizi, testlar tarixi, yo'nalishlar bo'yicha natija, zaif mavzular.
-- **Admin paneli.** Statistika, tizim holati, yo'nalishlarni ochish va yopish.
+[O'zbekcha README](README.uz.md)
 
-15 yo'nalish, 94 mavzu, 351 savol bor. To'liq jadval: [docs/SAVOLLAR.md](docs/SAVOLLAR.md).
+## Features
 
-## Texnologiyalar
+- **Placement test:** a new user answers 20 mixed questions, and the bot estimates their level.
+- **Daily test:** an invitation arrives every day at 06:00 Tashkent time. One daily test per user per day.
+- **Practice:** a 20-question test in one subject or in all chosen subjects, at any time.
+- **Adaptive difficulty:** each subject has its own level, based on recent answers.
+- **Explanations:** after each answer the bot shows why the right option is right and why the chosen one is wrong.
+- **Pause and resume:** an unfinished test can be continued later, even after a restart.
+- **Statistics:** accuracy, history, results by subject and weak topics.
+- **Admin panel:** user and test statistics, system status, opening and closing subjects.
 
-Node.js 22+, JavaScript (CommonJS), grammY, MongoDB, Mongoose, dotenv. Web framework yo'q: webhook uchun Node.js ning `http` moduli ishlatiladi.
+## Tech stack
 
-## Lokal ishga tushirish
+Node.js 22+, JavaScript, [grammY](https://grammy.dev), MongoDB, Mongoose. There is no web framework: the webhook server uses the built-in `http` module. Tests use the built-in Node.js test runner.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  T[Telegram] -->|polling or webhook| B[grammY handlers]
+  B --> S[Services]
+  C[Scheduler, 06:00] --> S
+  S --> M[(MongoDB)]
+  S -->|messages| T
+```
+
+```
+src/
+  index.js        startup and graceful shutdown
+  server.js       webhook and /health
+  scheduler.js    daily test check
+  bot/            handlers, keyboards, middlewares
+  services/       tests, statistics, daily delivery, admin
+  models/         Mongoose schemas
+  seeds/          question bank, parser, seed script
+  utils/          time, level, logging
+tests/
+```
+
+**Collections:** `User`, `Category`, `Topic`, `Question`, `TestSession`, `DailyDelivery`, `JobRun`, `ProcessedUpdate`.
+
+## How duplicates are prevented
+
+Telegram can repeat updates, users can tap twice, and several server instances can run at once. The database enforces the rules:
+
+| Problem | Protection |
+| --- | --- |
+| Two answers to one question | Conditional atomic `findOneAndUpdate` |
+| Two active tests for one user | Partial unique index on `user` |
+| Two daily tests in one day | Unique index on `user` and `dayKey` |
+| The 06:00 message sent twice | `JobRun` lock and a unique `DailyDelivery` per user and day |
+| Repeated Telegram update | `ProcessedUpdate` collection |
+
+If the server is down at 06:00, invitations can still go out until 22:00.
+
+## Running locally
+
+You need Node.js 22+, MongoDB and a bot token from [@BotFather](https://t.me/BotFather).
+
+> Use a separate test bot. Polling with the production token removes its webhook, and the live bot stops answering.
 
 ```bash
 npm install
-cp .env.example .env      # Windows (cmd): copy .env.example .env
-# .env ichida BOT_TOKEN va MONGODB_URI ni to'ldiring
-npm run seed              # savollarni bazaga yozadi
-npm run db:check          # bazani tekshiradi (faqat o'qiydi)
-npm run dev               # botni ishga tushiradi
+cp .env.example .env      # Windows cmd: copy .env.example .env
+npm run seed              # load the question bank
+npm run db:check          # read-only database check
+npm run dev
 ```
 
-Kutilgan natija: `Bot ishga tushdi: @sizning_botingiz (polling)`.
+Fill in `BOT_TOKEN` and `MONGODB_URI` in `.env` before running the seed. The seed can be run again safely: it updates questions by key and does not touch users or test results.
 
-> **Muhim.** Lokal ishlash uchun BotFather'da alohida test bot oching. Production tokeni bilan polling yoqilsa, Telegram production webhook'ini o'chirib qo'yadi va asosiy bot javob bermay qoladi.
+### Environment variables
 
-### Buyruqlar
+| Name | Required | Description |
+| --- | --- | --- |
+| `BOT_TOKEN` | yes | Token from @BotFather |
+| `MONGODB_URI` | yes | Connection string with the database name |
+| `ADMIN_IDS` | no | Admin Telegram IDs, separated by commas |
+| `BOT_MODE` | no | `polling` (default) or `webhook` |
+| `WEBHOOK_SECRET` | webhook | 16 to 256 characters: letters, digits, `_` and `-` |
+| `WEBHOOK_URL` | webhook | Public `https://` address. Not needed on Render |
+| `PORT` | no | Default `3000` |
+| `TIMEZONE` | no | Default `Asia/Tashkent` |
+| `NODE_ENV` | no | `development` or `production` |
 
-| Buyruq | Vazifasi |
-|---|---|
-| `npm start` | Botni ishga tushirish |
-| `npm run dev` | Fayl o'zgarsa, o'zi qayta yonadi |
-| `npm run seed` | Yo'nalish, mavzu va savollarni yozish yoki yangilash |
-| `npm run categories:open` | Savoli yetarli yopiq yo'nalishlarni ochish |
-| `npm run db:check` | Bazani tekshirish, hech narsani o'zgartirmaydi |
-| `npm run questions:report` | `docs/SAVOLLAR.md` ni yangilash |
-| `npm run bot:setup` | Bot nomi, tavsifi, buyruqlari va rasmini Telegram'ga yozish |
-| `npm test` | Hamma testlar |
+## HTTP endpoints
 
-## Muhit o'zgaruvchilari (ENV)
+These are available in webhook mode.
 
-| Nomi | Majburiy | Tavsif |
-|---|---|---|
-| `BOT_TOKEN` | ha | @BotFather bergan token |
-| `MONGODB_URI` | ha | Baza manzili. Oxirida baza nomi bo'lsin: `/devmind` |
-| `ADMIN_IDS` | yo'q | Admin Telegram ID lari, vergul bilan |
-| `BOT_MODE` | yo'q | `polling` (standart) yoki `webhook` |
-| `WEBHOOK_SECRET` | webhook'da | 16-256 belgi: harf, raqam, `_`, `-` |
-| `WEBHOOK_URL` | webhook'da | `https://...`. Render'da kerak emas, u `RENDER_EXTERNAL_URL` ni o'zi beradi |
-| `PORT` | yo'q | Standart 3000. Render o'zi beradi |
-| `TIMEZONE` | yo'q | Standart `Asia/Tashkent` |
-| `NODE_ENV` | yo'q | `development` yoki `production` |
+| Endpoint | Response |
+| --- | --- |
+| `GET /health` | `200`, or `503` when the database is disconnected |
+| `POST /telegram/webhook` | `200`. Wrong secret `401`, invalid body `400`, body over 1 MB `413` |
 
-`.env` faylini GitHub'ga yuklamang. U `.gitignore` da bor.
+Access to the admin panel is checked on every admin command and button. For other users `/admin` looks like an unknown command.
 
-## MongoDB
-
-Lokal MongoDB yoki [Atlas](https://www.mongodb.com/atlas) ishlatish mumkin. Atlas'da **Network Access** bo'limida ulanadigan server IP'siga ruxsat bering.
-
-`src/config/db.js` dagi `dns.setServers(['8.8.8.8', '1.1.1.1'])` qatorini olib tashlamang: ayrim provayderlarda `mongodb+srv://` manzili usiz topilmaydi (`querySrv ECONNREFUSED`).
-
-## Seed
-
-`npm run seed` ni istalgancha marta ishga tushirish mumkin:
-
-- Har savol `seedKey` bo'yicha topiladi, shuning uchun nusxa yaratilmaydi.
-- Savol faylda o'zgargan bo'lsa, u yangilanadi va `version` 1 ga oshadi.
-- Hamma savol yozishdan oldin tekshiriladi. Bittasi xato bo'lsa, birorta savol yozilmaydi.
-- Foydalanuvchi va test ma'lumotlariga tegmaydi, hech narsani o'chirmaydi.
-- `isActive` va `status` faqat hujjat yaratilganda yoziladi. Admin o'zgartirgan holat saqlanadi.
-
-**Eski bazani yangilash.** Oldingi versiyada JavaScript'dan boshqa yo'nalishlar yopiq yaratilgan. Seed ularni o'zi ochmaydi. `npm run categories:open` ni ishga tushiring yoki botda `/admin` → **Yo'nalishlar** dan oching.
-
-## Savol qo'shish
-
-Har yo'nalish uchun bitta fayl bor: `src/seeds/data/bank/<slug>.md`.
-
-````md
-@topic closures | Closures | Mavzu tavsifi.
-
-## js-clos-010 | closures | 2
-Quyidagi kod nima chiqaradi?
-```js run
-console.log(1 + 1);
-```
-+ `2` :: Nega to'g'ri ekani.
-- `11` :: Nega noto'g'ri ekani.
-- `NaN` :: Nega noto'g'ri ekani.
-- `undefined` :: Nega noto'g'ri ekani.
-> Eslab qolish uchun bitta qoida.
-````
-
-- Birinchi qator: takrorlanmas kalit, mavzu slug'i, qiyinlik (1 oson, 2 o'rta, 3 qiyin). Kalitni keyin o'zgartirmang.
-- To'g'ri variant faylda doim `+` bilan yoziladi. Botdagi A-D o'rnini parser kalitdan hisoblaydi.
-- `js run` yozilgan kod `npm test` paytida haqiqatan bajariladi va natijasi to'g'ri variant bilan solishtiriladi.
-- Yangi yo'nalish uchun `src/seeds/data/categories.js` ga ham bitta qator qo'shing.
-
-Keyin: `npm run questions:report`, `npm test`, `npm run seed`.
-
-## Testlar
+## Tests
 
 ```bash
 npm test
 ```
 
-Ishlab turgan MongoDB kerak: `mongodb://127.0.0.1:27017/devmind_test`. Boshqa manzil uchun `TEST_MONGODB_URI` ni bering. Testlar shu bazani **o'chiradi**, shuning uchun nomi `_test` bilan tugashi shart. Telegram o'rniga soxta API ishlatiladi, haqiqiy tokeningiz ishlatilmaydi.
+The tests need a running MongoDB at `mongodb://127.0.0.1:27017/devmind_test`, or another address in `TEST_MONGODB_URI`. They delete this database, so its name must end with `_test`. Telegram is replaced with a fake API.
 
-| Fayl | Nimani tekshiradi |
-|---|---|
-| `unit.test.js` | Vaqt zonasi, daraja, log, rate limit, ENV, bot profili |
-| `questions.test.js` | Savollar banki, kodli savollarning haqiqiy natijasi |
-| `testService.test.js` | Savol tanlash, sessiya, parallel javoblar |
-| `bot.test.js`, `resume-result.test.js` | Test oqimi, pauza, davom ettirish, yetib bormagan xabarlar |
-| `interface.test.js` | Menyu, tugmalar, statistika, sozlamalar, admin huquqi, baza uzilishi |
-| `daily.test.js` | 06:00, takrorlanmaslik, bir nechta nusxa, xatolar |
-| `server.test.js` | Webhook kodlari, maxfiy kalit, toza to'xtash |
-| `e2e.test.js`, `webhook-e2e.test.js` | Seed va botning to'liq jarayoni, qayta ishga tushish |
+The suite covers question selection, parallel answers, pause and resume, daily delivery, the webhook server and full bot flows. Code questions marked as runnable are executed, and their output is compared with the correct option.
 
-## Render'ga joylash
+## Deployment
 
-1. Loyihani GitHub'ga yuklang.
-2. Render'da **New → Blueprint** ni tanlang va repozitoriyni ulang. Sozlamalar `render.yaml` dan olinadi.
-3. `BOT_TOKEN`, `MONGODB_URI`, `ADMIN_IDS` ni kiriting. `WEBHOOK_SECRET` avtomatik yaratiladi.
-4. Atlas **Network Access** ga Render xizmatining chiquvchi IP manzillarini qo'shing (Render: **Connect → Outbound**).
-5. Deploy tugagach `https://<xizmat>.onrender.com/health` ni oching. `{"status":"ok"}` chiqishi kerak.
-6. Kompyuteringizda `.env` ga production `MONGODB_URI` ni vaqtincha yozib, `npm run seed` va `npm run categories:open` ni bajaring.
-7. Production `BOT_TOKEN` bilan `npm run bot:setup` ni bir marta bajaring.
+`render.yaml` describes a Render web service in webhook mode.
 
-**Tarif muhim.** Render'ning bepul web xizmati 15 daqiqa so'rov kelmasa uxlaydi. Uxlagan server 06:00 da xabar yubora olmaydi, shuning uchun `render.yaml` da `starter` tarifi yozilgan. Server kechikib uyg'onsa, xabar 22:00 gacha yuboriladi.
+1. In Render choose **New → Blueprint** and connect the repository.
+2. Enter `BOT_TOKEN`, `MONGODB_URI` and `ADMIN_IDS`. The webhook secret is generated.
+3. After the deploy, open `/health`.
+4. Load the questions into the production database with `npm run seed`.
 
-### Webhook
-
-Alohida sozlash shart emas: server ishga tushganda `setWebhook` ni o'zi chaqiradi.
-
-| Manzil | Javob |
-|---|---|
-| `GET /health` | 200, baza uzilgan bo'lsa 503 |
-| `POST /telegram/webhook` | 200. Kalit xato: 401, tana yaroqsiz: 400, tana 1 MB dan katta: 413 |
-
-## Admin
-
-1. Telegram ID'ingizni bilib oling (masalan, @userinfobot).
-2. `ADMIN_IDS` ga yozing va botni qayta ishga tushiring.
-3. Botga `/admin` yuboring.
-
-Har bir admin buyrug'i va tugmasida ruxsat tekshiriladi. Boshqalar uchun `/admin` oddiy noma'lum buyruq.
-
-## Qanday ishlaydi?
-
-**Test holatlari.** `NOT_STARTED`: sessiya hujjati yo'q. `IN_PROGRESS` va `COMPLETED`: `testsessions.status`. Tugallanmagan test bor bo'lsa, bot faqat "Davom ettirish" ni ko'rsatadi. Qayta boshlash va avtomatik bekor qilish yo'q.
-
-**Takrorga qarshi himoya:**
-
-| Xavf | Himoya |
-|---|---|
-| Bir savolga ikki javob | Shartli atomik `findOneAndUpdate` |
-| Ikkita faol test | `testsessions` da partial unique indeks (`user`) |
-| Bir kunda ikki kundalik test | Unique indeks (`user`, `dayKey`) |
-| 06:00 xabari ikki marta | `jobruns` qulfi va `dailydeliveries` da unique (`user`, `dayKey`) |
-| Telegram update'ni takrorlaydi | `processedupdates` |
-
-**Kundalik kun** 06:00 da almashadi: soat 05:59 da boshlangan test kechagi kunga yoziladi.
-
-**Kundalik xabar kimga boradi?** Xabarni o'chirmagan, botni bloklamagan va shu kuni 06:00 dan oldin ro'yxatdan o'tgan hammaga. Yo'nalish tanlamagan odamga tanlash tugmasi bilan boradi. Jarayon xabar yuborilayotgan paytda o'lsa, o'sha foydalanuvchiga qayta yuborilmaydi, chunki xabar ketgan bo'lishi mumkin. Test baribir menyuda ochiq turadi.
-
-**Daraja** oxirgi 100 ta javobdan 0-100 ball bilan hisoblanadi (kamida 20 ta kerak), yo'nalish darajasi esa shu yo'nalishdagi oxirgi 30 tadan. Har qiyinlikdagi aniqlik alohida olinadi (vazni: oson 1, o'rta 2, qiyin 3), shuning uchun faqat oson savollarni bilish yuqori daraja bermaydi. 90 Yuqori, 75 Yaxshi, 55 O'rta, 35 Asosiy, undan past Boshlang'ich.
-
-## Papkalar
-
-```
-assets/avatar.jpg        bot rasmi
-docs/SAVOLLAR.md         savollar jadvali (avtomatik yaratiladi)
-render.yaml              Render sozlamalari
-src/
-  index.js               ishga tushish va to'xtash
-  server.js              webhook va /health
-  scheduler.js           06:00 tekshiruvi
-  config/                ENV, baza ulanishi, o'zgarmaslar
-  models/                MongoDB sxemalari
-  services/              mantiq: test, statistika, kundalik xabar, admin
-  bot/                   grammY: handlerlar, tugmalar, matnlar, middleware
-  seeds/                 seed, savollar banki, parser, hisobot
-  utils/                 vaqt, daraja, log, HTML
-tests/
-```
+A free Render service sleeps without traffic and would miss 06:00, so the blueprint uses the `starter` plan.
