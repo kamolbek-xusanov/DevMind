@@ -1,4 +1,9 @@
 // Faqat e2e test uchun: haqiqiy src/index.js Telegram o'rniga lokal soxta serverga ulanadi.
+// Windows'da child.kill('SIGTERM') jarayonni darhol o'ldiradi, to'xtash kodi ishlamaydi.
+// Shuning uchun u yerda test signalni IPC xabari qilib yuboradi (helpers.js: stopChild).
+process.on('message', (signal) => process.emit(signal));
+process.channel?.unref();
+
 const Module = require('module');
 const load = Module._load;
 let patched;

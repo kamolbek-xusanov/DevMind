@@ -55,6 +55,7 @@ test('webhook: ishga tushish, test, qayta deploy, toza to\'xtash', { timeout: 60
     log = '';
     child = spawn(process.execPath, ['-r', './tests/preload.js', 'src/index.js'], {
       cwd: path.join(__dirname, '..'),
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: {
         ...process.env,
         NODE_ENV: 'production',
@@ -71,7 +72,7 @@ test('webhook: ishga tushish, test, qayta deploy, toza to\'xtash', { timeout: 60
   };
   const stop = async () => {
     const exited = new Promise((r) => child.once('exit', r));
-    child.kill('SIGTERM');
+    h.stopChild(child);
     assert.equal(await exited, 0, log);
   };
   let updateId = 0;

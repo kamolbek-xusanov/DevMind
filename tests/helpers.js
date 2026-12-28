@@ -1,5 +1,10 @@
 // Testlar uchun umumiy yordamchilar. Telegram o'rniga soxta API, MongoDB esa haqiqiy.
-const URI = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/devmind_test';
+const path = require('path');
+
+const BASE = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/devmind_test';
+// Test fayllari parallel ishlaydi, shuning uchun har biriga alohida baza: devmind_daily_test
+const suite = path.basename(process.argv[1] || '', '.test.js').replace(/[^\w]/g, '_');
+const URI = suite ? BASE.replace(/_test(?=\?|$)/, `_${suite}_test`) : BASE;
 
 // Testlar bazani O'CHIRADI, shuning uchun faqat nomi "_test" bilan tugaydigan bazaga ruxsat
 if (!/\/[^/?]+_test(\?|$)/.test(URI)) {
@@ -12,6 +17,7 @@ process.env.BOT_TOKEN = '123456:TEST_TOKEN';
 process.env.ADMIN_IDS = '900';
 process.env.BOT_MODE = 'polling';
 process.env.TIMEZONE = 'Asia/Tashkent';
+process.env.PORT = '0'; // bo'sh port: parallel jarayonlar bitta portni talashmaydi
 
 const mongoose = require('mongoose');
 const models = require('../src/models');
@@ -144,4 +150,7 @@ async function option(isRight, userId) {
   return isRight ? right : (right + 1) % 4;
 }
 
-module.exports = { ...models, option, URI, mongoose, connect, reset, addCategory, createUser, place, makeBot };
+// Toza to'xtatish: Linux'da haqiqiy SIGTERM, Windows'da preload.js orqali xuddi shu hodisa
+const stopChild = (child) => (process.platform === 'win32' ? child.send('SIGTERM') : child.kill('SIGTERM'));
+
+module.exports = { ...models, stopChild, option, URI, mongoose, connect, reset, addCategory, createUser, place, makeBot };
