@@ -1,0 +1,17 @@
+{
+  "backend-architecture": "658511b946b2e1dd",
+  "database-design": "9300f2051d7c975c",
+  "dsa": "29ddebf079a4cfa6",
+  "expressjs": "349fb4d8f8a27272",
+  "git-github": "70ee18263cdf8e48",
+  "javascript": "da47436f549c3e10",
+  "mongodb": "a353a8f8395be294",
+  "nestjs": "1713defc1f593a0e",
+  "nextjs": "c05c68c43bafb091",
+  "nodejs": "952a660cee1e7d14",
+  "postgresql": "1eae6a385c155821",
+  "reactjs": "4da0c056bdd28df6",
+  "rest-api": "483e69e9ce098e97",
+  "sql": "9cc6b8f04c077911",
+  "typescript": "fd1e4aa3871300bb"
+}

@@ -97,7 +97,9 @@ function makeBot(options = { rateLimit: false }) {
     const result =
       method === 'sendMessage'
         ? { message_id: ++messageId, date: 0, chat: { id: payload.chat_id, type: 'private' }, text: payload.text }
-        : true;
+        : method === 'sendDocument'
+          ? { message_id: ++messageId, date: 0, chat: { id: payload.chat_id, type: 'private' }, document: { file_id: `file-${messageId}` } }
+          : true;
     calls.push({ method, payload, result });
     return { ok: true, result };
   });

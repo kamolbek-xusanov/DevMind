@@ -2,12 +2,14 @@
 const service = require('../../services/testService');
 const { getLevel } = require('../../services/statsService');
 const showCategoryPicker = require('./picker');
-const { prepareTest, getTestableCategories } = require('../../services/selectionService');
+const { prepareTest, getActiveCategories, getTestableCategories } = require('../../services/selectionService');
+const { hasLesson, sendLesson } = require('../../services/lessonService');
 const config = require('../../config/env');
 const { dailySlot, examCycle } = require('../../utils/time');
 const format = require('../formatter');
 const keyboards = require('../keyboards');
 const logger = require('../../utils/logger');
+const { escapeHtml } = require('../../utils/html');
 const { TEST_SIZE, SESSION_STATUS, SESSION_TYPE } = require('../../config/constants');
 
 const STALE = "Bu tugma eskirgan. «Bilimni tekshirish» orqali davom eting.";
@@ -142,6 +144,37 @@ function dailyDoneText(session) {
 // Tanlangan yo'nalishlar bo'yicha mashq testi
 const handleStartTest = async (ctx) => beginTest(ctx, await prepareTest(ctx.user));
 
+// Darslik ostidagi matn
+const lessonCaption = (name) =>
+  `<b>${escapeHtml(name)}</b> bo'yicha darslik. Testda shu mavzular so'raladi. O'qib chiqqach, testni boshlang.`;
+
+// Yo'nalish tanlangach, testdan oldin PDF darslik beriladi.
+// Darslik bo'lmasa yoki yuborilmasa, test darhol boshlanadi: PDF muammosi testni to'xtatmaydi.
+async function offerLesson(ctx, categories, target) {
+  const open = await service.getOpenSession(ctx.user._id);
+  const withLesson = categories.filter(hasLesson);
+  if (open || withLesson.length === 0) return beginTest(ctx, categories);
+
+  if (categories.length > 1) {
+    return send(
+      ctx.api,
+      ctx.chat.id,
+      "<b>Testdan oldin darslik</b>\nKerakli yo'nalishni bossangiz, PDF keladi. O'qib chiqqach, testni boshlang.",
+      keyboards.lessonsKeyboard(withLesson)
+    );
+  }
+  try {
+    return await sendLesson(ctx.api, ctx.chat.id, categories[0], {
+      caption: lessonCaption(categories[0].name),
+      parse_mode: 'HTML',
+      reply_markup: keyboards.lessonKeyboard(target),
+    });
+  } catch (err) {
+    logger.error(`Darslik yuborilmadi (${categories[0].slug}):`, err.message);
+    return beginTest(ctx, categories);
+  }
+}
+
 // "Kundalik test"
 const handleDaily = async (ctx) =>
   beginTest(ctx, await prepareTest(ctx.user), { dayKey: dailySlot(new Date(), config.timezone).dayKey });
@@ -216,6 +249,8 @@ async function loadFresh(ctx) {
   return { session, index };
 }
 
+const findTestable = async (id) => (await getTestableCategories()).find((c) => String(c._id) === id);
+
 function registerTestHandlers(bot) {
   bot.callbackQuery('daily:start', async (ctx) => {
     await ack(ctx);
@@ -234,10 +269,35 @@ function registerTestHandlers(bot) {
 
   bot.callbackQuery(/^pr:(all|[a-f0-9]{24})$/, async (ctx) => {
     await ack(ctx);
-    if (ctx.match[1] === 'all') return handleStartTest(ctx);
-    const category = (await getTestableCategories()).find((c) => String(c._id) === ctx.match[1]);
+    if (ctx.match[1] === 'all') return offerLesson(ctx, await prepareTest(ctx.user), 'all');
+    const category = await findTestable(ctx.match[1]);
     if (!category) return showPractice(ctx); // yo'nalish yopilgan: yangi ro'yxat
-    return beginTest(ctx, [category]);
+    return offerLesson(ctx, [category], ctx.match[1]);
+  });
+
+  // Bir nechta yo'nalish tanlanganda bitta darslikni so'rash
+  bot.callbackQuery(/^les:([a-f0-9]{24})$/, async (ctx) => {
+    const category = (await getActiveCategories()).find((c) => String(c._id) === ctx.match[1]);
+    if (!category || !hasLesson(category)) return alert(ctx, "Bu yo'nalishning darsligi hozir yo'q.");
+    await ack(ctx);
+    try {
+      return await sendLesson(ctx.api, ctx.chat.id, category, {
+        caption: lessonCaption(category.name),
+        parse_mode: 'HTML',
+        reply_markup: keyboards.lessonKeyboard('all'),
+      });
+    } catch (err) {
+      logger.error(`Darslik yuborilmadi (${category.slug}):`, err.message);
+      return send(ctx.api, ctx.chat.id, "Darslik yuborilmadi. Testni boshlashingiz mumkin.", keyboards.lessonKeyboard('all'));
+    }
+  });
+
+  // Darslik ostidagi "Testni boshlash"
+  bot.callbackQuery(/^go:(all|[a-f0-9]{24})$/, async (ctx) => {
+    await ack(ctx);
+    if (ctx.match[1] === 'all') return handleStartTest(ctx);
+    const category = await findTestable(ctx.match[1]);
+    return category ? beginTest(ctx, [category]) : showPractice(ctx);
   });
 
   bot.callbackQuery(/^t:a:([a-f0-9]{24}):(\d{1,2}):([0-3])$/, async (ctx) => {

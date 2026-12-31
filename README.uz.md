@@ -9,7 +9,7 @@ Dasturchilar bilimini muntazam tekshiradigan va mustahkamlaydigan Telegram bot.
 - **Kundalik test.** Har kuni 06:00 da (Asia/Tashkent) eslatma keladi. Shu kuni 00:00 dan keyin botga kirgan odamga yuborilmaydi. Testda 20 ta savol bor, bir kunda bitta kundalik test bo'ladi.
 - **Katta test.** Har 10 kunda (qo'shilgan kundan sanaladi) 50 tagacha savol. Avval xato qilingan savollar qaytadi, natija oldingi katta test bilan solishtiriladi. Test 10 kun ochiq turadi.
 - **Haftalik hisobot.** Yakshanba 20:00 da: aniqlik, o'tgan haftaga nisbatan farq, kundalik testlar soni, zaif mavzular. Shu hafta javob bermagan odamga bormaydi.
-- **Bilimni tekshirish.** Istalgan paytda bitta yo'nalish yoki tanlangan yo'nalishlar bo'yicha 20 savollik test.
+- **Bilimni tekshirish.** Istalgan paytda bitta yo'nalish yoki tanlangan yo'nalishlar bo'yicha 20 savollik test. Testdan oldin shu yo'nalishning PDF darsligi keladi.
 - **Izohlar.** Har javobdan keyin to'g'ri javob sababi va tanlangan noto'g'ri variantning xatosi ko'rsatiladi.
 - **Natijalar va daraja.** Aniqlik foizi, testlar tarixi, yo'nalishlar bo'yicha natija, zaif mavzular.
 - **Admin paneli.** Statistika, tizim holati, yo'nalishlarni ochish va yopish.
@@ -45,6 +45,7 @@ Kutilgan natija: `Bot ishga tushdi: @sizning_botingiz (polling)`.
 | `npm run seed` | Yo'nalish, mavzu va savollarni yozish yoki yangilash |
 | `npm run categories:open` | Savoli yetarli yopiq yo'nalishlarni ochish |
 | `npm run db:check` | Bazani tekshirish, hech narsani o'zgartirmaydi |
+| `npm run lessons:build` | `src/lessons/text/*.md` dan PDF darsliklarni qayta yasash (Chrome kerak) |
 | `npm run questions:report` | `docs/SAVOLLAR.md` ni yangilash |
 | `npm run bot:setup` | Bot nomi, tavsifi, buyruqlari va rasmini Telegram'ga yozish |
 | `npm test` | Hamma testlar |
@@ -195,6 +196,7 @@ src/
   models/                MongoDB sxemalari
   services/              mantiq: test, statistika, rejali xabarlar, admin
   bot/                   grammY: handlerlar, tugmalar, matnlar, middleware
+  lessons/               darslik matnlari (text), tayyor PDF'lar (pdf), build skripti
   seeds/                 seed, savollar banki, parser, hisobot
   utils/                 vaqt, daraja, log, HTML
 tests/

@@ -12,7 +12,7 @@ const { handleStartTest, handleDaily, handleExam, showPractice } = require('./te
 const HELP =
   '<b>DevMind yordam</b>\n\n' +
   `<b>${MENU.DAILY}</b>: har kuni 20 ta savol. Yangi test soat 06:00 da ochiladi (Toshkent vaqti).\n` +
-  `<b>${MENU.PRACTICE}</b>: istalgan paytda bitta yo'nalish yoki tanlanganlar bo'yicha test.\n` +
+  `<b>${MENU.PRACTICE}</b>: istalgan paytda bitta yo'nalish yoki tanlanganlar bo'yicha test. Testdan oldin PDF darslik keladi.\n` +
   `<b>${MENU.EXAM}</b>: har 10 kunda 50 tagacha savol. Avval xato qilgan savollaringiz qaytadi.\n` +
   `<b>${MENU.RESULTS}</b>: testlar tarixi, aniqlik va oxirgi xatolar.\n` +
   `<b>${MENU.LEVEL}</b>: yo'nalishlar bo'yicha daraja va zaif mavzular. Birinchi test darajani aniqlaydi, keyingilari shu darajaga moslanadi.\n` +

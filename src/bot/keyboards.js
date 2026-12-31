@@ -53,6 +53,13 @@ function practiceKeyboard(categories, hasSelection) {
   return grid(keyboard, categories.map((c) => [c.name, `pr:${c._id}`])).text(...HOME);
 }
 
+// PDF darslik ostidagi tugma. target: 'all' (tanlangan yo'nalishlar) yoki bitta yo'nalish _id si
+const lessonKeyboard = (target) => new InlineKeyboard().text('Testni boshlash', `go:${target}`);
+
+// Bir nechta yo'nalish tanlangan: har birining darsligi alohida tugmada
+const lessonsKeyboard = (categories) =>
+  grid(new InlineKeyboard(), categories.map((c) => [c.name, `les:${c._id}`])).text('Testni boshlash', 'go:all');
+
 const settingsKeyboard = ({ daily, weekly }) =>
   new InlineKeyboard()
     .text("Yo'nalishlarni tanlash", 'set:cats').row()
@@ -127,6 +134,8 @@ module.exports = {
   mainMenu,
   categoryKeyboard,
   practiceKeyboard,
+  lessonKeyboard,
+  lessonsKeyboard,
   settingsKeyboard,
   resultsKeyboard,
   levelKeyboard,
