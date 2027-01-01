@@ -46,6 +46,7 @@ Kutilgan natija: `Bot ishga tushdi: @sizning_botingiz (polling)`.
 | `npm run categories:open` | Savoli yetarli yopiq yo'nalishlarni ochish |
 | `npm run db:check` | Bazani tekshirish, hech narsani o'zgartirmaydi |
 | `npm run lessons:build` | `src/lessons/text/*.md` dan PDF darsliklarni qayta yasash (Chrome kerak) |
+| `npm run lessons:personal -- "papka"` | Papkadagi `darslar.json` bo'yicha darslarni faqat bitta foydalanuvchiga (`ADMIN_IDS`) biriktirish. Keyin shu fayllar Telegram'da botga uzatiladi (forward). Fayllar GitHub'ga chiqmaydi |
 | `npm run questions:report` | `docs/SAVOLLAR.md` ni yangilash |
 | `npm run bot:setup` | Bot nomi, tavsifi, buyruqlari va rasmini Telegram'ga yozish |
 | `npm test` | Hamma testlar |

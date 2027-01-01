@@ -132,6 +132,10 @@ function makeBot(options = { rateLimit: false }) {
           entities: text.startsWith('/') ? [{ type: 'bot_command', offset: 0, length: text.length }] : undefined,
         },
       }),
+    document: (id, name) =>
+      handle({
+        message: { message_id: ++messageId, date: 0, chat: chat(id), from: from(id), document: { file_id: `doc-${name}`, file_unique_id: name, file_name: name } },
+      }),
     press: (id, data, onMessage) =>
       handle({
         callback_query: {

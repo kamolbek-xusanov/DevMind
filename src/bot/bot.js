@@ -11,16 +11,21 @@ const registerSettingsHandlers = require('./handlers/settings');
 const registerAdminHandlers = require('./handlers/admin');
 const { setBlocked } = require('../services/userService');
 const { registerTestHandlers } = require('./handlers/test');
+const registerPersonalFileHandler = require('./handlers/personalFiles');
 const registerFallbackHandlers = require('./handlers/fallback');
 
 /**
  * @param {{ rateLimit?: false | { limit: number, windowMs: number } }} [options]  false: testlar uchun o'chiriladi
  */
-function createBot({ rateLimit = { limit: 20, windowMs: 10000 } } = {}) {
+function createBot({ rateLimit = { limit: 20, windowMs: 10000 }, summaryDelayMs } = {}) {
   const bot = new Bot(config.botToken);
 
   // Tartib muhim: avval middleware, keyin handlerlar
-  if (rateLimit) bot.use(createRateLimit(rateLimit));
+  if (rateLimit) {
+    const limiter = createRateLimit(rateLimit);
+    // Admin darslarni botga birdaniga o'nlab fayl qilib uzatadi: ular cheklovga tushmasligi kerak
+    bot.use((ctx, next) => (ctx.message?.document && config.adminIds.includes(ctx.from?.id) ? next() : limiter(ctx, next)));
+  }
   bot.use(dedupe);
   bot.use(userLoader);
 
@@ -35,6 +40,7 @@ function createBot({ rateLimit = { limit: 20, windowMs: 10000 } } = {}) {
   registerTestHandlers(privateChat);
   registerSettingsHandlers(privateChat);
   registerAdminHandlers(privateChat);
+  registerPersonalFileHandler(privateChat, { summaryDelayMs });
   registerFallbackHandlers(privateChat); // har doim oxirida turadi
 
   bot.catch(errorHandler);

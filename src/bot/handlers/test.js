@@ -4,6 +4,7 @@ const { getLevel } = require('../../services/statsService');
 const showCategoryPicker = require('./picker');
 const { prepareTest, getActiveCategories, getTestableCategories } = require('../../services/selectionService');
 const { hasLesson, sendLesson } = require('../../services/lessonService');
+const { listLessons, findLesson } = require('../../services/personalLessonService');
 const config = require('../../config/env');
 const { dailySlot, examCycle } = require('../../utils/time');
 const format = require('../formatter');
@@ -148,12 +149,25 @@ const handleStartTest = async (ctx) => beginTest(ctx, await prepareTest(ctx.user
 const lessonCaption = (name) =>
   `<b>${escapeHtml(name)}</b> bo'yicha darslik. Testda shu mavzular so'raladi. O'qib chiqqach, testni boshlang.`;
 
+// Foydalanuvchining o'z darslari (guruh darslari): ro'yxat, har biri tugma
+const showPersonalLessons = (ctx, name, lessons, target) =>
+  send(
+    ctx.api,
+    ctx.chat.id,
+    `<b>${escapeHtml(name)}</b> bo'yicha guruhingiz darslari. Keraklisini oching, keyin testni boshlang.`,
+    keyboards.personalLessonsKeyboard(lessons, target)
+  );
+
 // Yo'nalish tanlangach, testdan oldin PDF darslik beriladi.
 // Darslik bo'lmasa yoki yuborilmasa, test darhol boshlanadi: PDF muammosi testni to'xtatmaydi.
 async function offerLesson(ctx, categories, target) {
   const open = await service.getOpenSession(ctx.user._id);
-  const withLesson = categories.filter(hasLesson);
-  if (open || withLesson.length === 0) return beginTest(ctx, categories);
+  if (open) return beginTest(ctx, categories);
+
+  // Shaxsiy darsi bor yo'nalishda umumiy PDF o'rniga o'sha darslar chiqadi
+  const personal = await listLessons(ctx.from.id, categories.map((c) => c.slug));
+  const withLesson = categories.filter((c) => hasLesson(c) || personal.some((l) => l.categorySlug === c.slug));
+  if (withLesson.length === 0) return beginTest(ctx, categories);
 
   if (categories.length > 1) {
     return send(
@@ -163,6 +177,7 @@ async function offerLesson(ctx, categories, target) {
       keyboards.lessonsKeyboard(withLesson)
     );
   }
+  if (personal.length > 0) return showPersonalLessons(ctx, categories[0].name, personal, target);
   try {
     return await sendLesson(ctx.api, ctx.chat.id, categories[0], {
       caption: lessonCaption(categories[0].name),
@@ -278,8 +293,12 @@ function registerTestHandlers(bot) {
   // Bir nechta yo'nalish tanlanganda bitta darslikni so'rash
   bot.callbackQuery(/^les:([a-f0-9]{24})$/, async (ctx) => {
     const category = (await getActiveCategories()).find((c) => String(c._id) === ctx.match[1]);
-    if (!category || !hasLesson(category)) return alert(ctx, "Bu yo'nalishning darsligi hozir yo'q.");
+    const personal = category ? await listLessons(ctx.from.id, [category.slug]) : [];
+    if (!category || (!hasLesson(category) && personal.length === 0)) {
+      return alert(ctx, "Bu yo'nalishning darsligi hozir yo'q.");
+    }
     await ack(ctx);
+    if (personal.length > 0) return showPersonalLessons(ctx, category.name, personal, 'all');
     try {
       return await sendLesson(ctx.api, ctx.chat.id, category, {
         caption: lessonCaption(category.name),
@@ -289,6 +308,20 @@ function registerTestHandlers(bot) {
     } catch (err) {
       logger.error(`Darslik yuborilmadi (${category.slug}):`, err.message);
       return send(ctx.api, ctx.chat.id, "Darslik yuborilmadi. Testni boshlashingiz mumkin.", keyboards.lessonKeyboard('all'));
+    }
+  });
+
+  // Shaxsiy dars fayli. findLesson egasini tekshiradi: boshqa odam bu tugma bilan faylni ololmaydi
+  bot.callbackQuery(/^my:([a-f0-9]{24}):(all|[a-f0-9]{24})$/, async (ctx) => {
+    const lesson = await findLesson(ctx.from.id, ctx.match[1]);
+    if (!lesson?.fileId) return alert(ctx, "Bu dars topilmadi. Yo'nalishni qaytadan tanlang.");
+    await ack(ctx);
+    const reply_markup = keyboards.lessonKeyboard(ctx.match[2]);
+    try {
+      return await ctx.api.sendDocument(ctx.chat.id, lesson.fileId, { caption: lesson.title, reply_markup });
+    } catch (err) {
+      logger.error(`Shaxsiy dars yuborilmadi (${lesson.title}):`, err.message);
+      return send(ctx.api, ctx.chat.id, 'Dars yuborilmadi. Testni boshlashingiz mumkin.', reply_markup);
     }
   });
 

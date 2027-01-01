@@ -12,6 +12,7 @@
     "test": "node --test --test-concurrency=4 \"tests/*.test.js\"",
     "categories:open": "node src/seeds/openCategories.js",
     "lessons:build": "node src/lessons/build.js",
+    "lessons:personal": "node src/lessons/importPersonal.js",
     "questions:report": "node src/seeds/report.js",
     "bot:setup": "node src/bot/setupProfile.js"
   },

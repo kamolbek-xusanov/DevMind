@@ -60,6 +60,16 @@ const lessonKeyboard = (target) => new InlineKeyboard().text('Testni boshlash', 
 const lessonsKeyboard = (categories) =>
   grid(new InlineKeyboard(), categories.map((c) => [c.name, `les:${c._id}`])).text('Testni boshlash', 'go:all');
 
+// Shaxsiy darslar: har biri alohida qatorda. Havola (Gamma) brauzerda ochiladi, fayl chatga keladi
+function personalLessonsKeyboard(lessons, target) {
+  const keyboard = new InlineKeyboard();
+  for (const l of lessons) {
+    if (l.url) keyboard.url(l.title, l.url).row();
+    else keyboard.text(l.title, `my:${l._id}:${target}`).row();
+  }
+  return keyboard.text('Testni boshlash', `go:${target}`);
+}
+
 const settingsKeyboard = ({ daily, weekly }) =>
   new InlineKeyboard()
     .text("Yo'nalishlarni tanlash", 'set:cats').row()
@@ -136,6 +146,7 @@ module.exports = {
   practiceKeyboard,
   lessonKeyboard,
   lessonsKeyboard,
+  personalLessonsKeyboard,
   settingsKeyboard,
   resultsKeyboard,
   levelKeyboard,
