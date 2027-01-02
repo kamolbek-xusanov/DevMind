@@ -9,6 +9,8 @@ const JobRun = require('./JobRun');
 const ProcessedUpdate = require('./ProcessedUpdate');
 const PersonalLesson = require('./PersonalLesson');
 const PersonalQuestion = require('./PersonalQuestion');
+const AutoReply = require('./AutoReply');
+const AutoReplyChat = require('./AutoReplyChat');
 
 module.exports = {
   User,
@@ -21,4 +23,6 @@ module.exports = {
   ProcessedUpdate,
   PersonalLesson,
   PersonalQuestion,
+  AutoReply,
+  AutoReplyChat,
 };

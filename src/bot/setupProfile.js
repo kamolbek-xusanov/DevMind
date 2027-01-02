@@ -20,7 +20,7 @@ async function main() {
     // /admin faqat adminning o'z chatida ko'rinadi (admin avval botga /start bosgan bo'lishi kerak)
     ...config.adminIds.map((id) => [
       `Admin menyusi (${id})`,
-      () => api.setMyCommands([...profile.commands, { command: 'admin', description: 'Admin paneli' }], { scope: { type: 'chat', chat_id: id } }),
+      () => api.setMyCommands([...profile.commands, { command: 'admin', description: 'Admin paneli' }, { command: 'avtojavob', description: 'Shaxsiy hisobdagi avto javob' }], { scope: { type: 'chat', chat_id: id } }),
     ]),
   ];
   for (const [name, run] of steps) {

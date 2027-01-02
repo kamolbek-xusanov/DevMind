@@ -159,6 +159,8 @@ Alohida sozlash shart emas: server ishga tushganda `setWebhook` ni o'zi chaqirad
 2. `ADMIN_IDS` ga yozing va botni qayta ishga tushiring.
 3. Botga `/admin` yuboring.
 
+**Avto javob.** Admin shaxsiy hisobiga yozganlarga bot javob beradi. @BotFather'da bot uchun Secretary Mode yoqiladi, keyin Telegram sozlamalarida bot hisobga ulanadi. Sozlash: `/avtojavob`, matnni almashtirish: `/avtojavob yangi matn`. Bitta odamga 6 soatda bitta javob boradi. Admin shu chatda oxirgi 30 daqiqada yozgan bo'lsa, bot jim turadi. Xabar matni saqlanmaydi.
+
 Har bir admin buyrug'i va tugmasida ruxsat tekshiriladi. Boshqalar uchun `/admin` oddiy noma'lum buyruq.
 
 ## Qanday ishlaydi?

@@ -5,7 +5,7 @@ const config = require('./config/load')();
 
 const mongoose = require('mongoose');
 const { connectDb, disconnectDb } = require('./config/db');
-const { createBot } = require('./bot/bot');
+const { createBot, ALLOWED_UPDATES } = require('./bot/bot');
 const models = require('./models');
 const { deliverPendingFeedback, deliverPendingResults } = require('./bot/handlers/test');
 const { releaseAllResultLocks } = require('./services/testService');
@@ -82,7 +82,7 @@ async function main() {
     const port = await server.listen(config.port);
     await bot.api.setWebhook(config.webhook.url + WEBHOOK_PATH, {
       secret_token: config.webhook.secret,
-      allowed_updates: ['message', 'callback_query', 'my_chat_member'],
+      allowed_updates: ALLOWED_UPDATES,
     });
     logger.info(`Bot ishga tushdi: @${bot.botInfo.username} (webhook, port ${port})`);
   } else if (config.mode === 'polling') {
@@ -101,6 +101,7 @@ async function main() {
   if (config.mode === 'polling') {
     // Polling eski webhook'ni o'chiradi: production botining tokenini lokal ishlatmang
     await bot.start({
+      allowed_updates: ALLOWED_UPDATES,
       onStart: (info) => logger.info(`Bot ishga tushdi: @${info.username} (polling)`),
     });
   }
