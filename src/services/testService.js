@@ -1,6 +1,7 @@
 // Test mantig'i. Har bir so'rov sessiya _id VA user _id bilan cheklanadi,
 // shuning uchun bir foydalanuvchi boshqasining testiga ta'sir qila olmaydi.
-const { Question, Topic, TestSession } = require('../models');
+const { Question, Topic, TestSession, User } = require('../models');
+const { hasOwnQuestions, listCandidates } = require('./personalQuestionService');
 const { getHistory, readAbility } = require('./statsService');
 const { pickQuestions } = require('./pickService');
 const { mixFor, EQUAL_MIX } = require('../utils/ability');
@@ -52,6 +53,26 @@ async function findExisting(userId, { dayKey, examNumber }) {
   return session && { type: examNumber ? 'exam_exists' : 'daily_exists', session };
 }
 
+// Faol mavzulardagi faol umumiy savollar
+async function findShared(categoryIds) {
+  const topics = await Topic.find({ category: { $in: categoryIds }, isActive: true }).select('_id').lean();
+  return Question.find({
+    category: { $in: categoryIds },
+    topic: { $in: topics.map((t) => t._id) },
+    status: QUESTION_STATUS.ACTIVE,
+  })
+    .populate('category', 'name')
+    .populate('topic', 'name')
+    .lean();
+}
+
+// Shaxsiy savoli bor odamga faqat o'zinikilar, qolganlarga umumiy savollar
+async function findCandidates(userId, categories) {
+  const user = await User.findById(userId).select('telegramId').lean();
+  if (user && (await hasOwnQuestions(user.telegramId))) return listCandidates(user.telegramId, categories);
+  return findShared(categories.map((c) => c._id));
+}
+
 /**
  * Daraja hali noma'lum bo'lsa, qaysi tugma bosilganidan qat'i nazar boshlang'ich test yaratiladi:
  * unda oson, o'rta va qiyin savollar teng. Keyingi testlar har bir yo'nalishdagi darajaga moslanadi.
@@ -68,17 +89,7 @@ async function startTest(userId, categories, { dayKey, examNumber } = {}) {
   if (existing) return existing;
   if (categories.length === 0) return { type: 'no_categories' };
 
-  const categoryIds = categories.map((c) => c._id);
-  const topics = await Topic.find({ category: { $in: categoryIds }, isActive: true }).select('_id').lean();
-  const candidates = await Question.find({
-    category: { $in: categoryIds },
-    topic: { $in: topics.map((t) => t._id) },
-    status: QUESTION_STATUS.ACTIVE,
-  })
-    .populate('category', 'name')
-    .populate('topic', 'name')
-    .lean();
-
+  const candidates = await findCandidates(userId, categories);
   if (candidates.length < TEST_SIZE) {
     return { type: 'not_enough', available: candidates.length, missing: TEST_SIZE - candidates.length };
   }

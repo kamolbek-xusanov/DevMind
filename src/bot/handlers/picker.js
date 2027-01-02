@@ -3,7 +3,7 @@ const { mainMenu, categoryKeyboard } = require('../keyboards');
 const { getActiveCategories, openPicker } = require('../../services/selectionService');
 
 async function showCategoryPicker(ctx, intro = "<b>Yo'nalishni tanlang</b>") {
-  const categories = await getActiveCategories();
+  const categories = await getActiveCategories(ctx.from.id);
   if (categories.length === 0) {
     return ctx.reply("Hozircha faol yo'nalishlar yo'q.", { reply_markup: mainMenu });
   }

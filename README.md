@@ -44,7 +44,7 @@ src/
   bot/            handlers, keyboards, middlewares
   services/       tests, statistics, scheduled messages, admin
   models/         Mongoose schemas
-  lessons/        lesson texts, prebuilt PDFs, build script (npm run lessons:build), per-user lessons (npm run lessons:personal)
+  lessons/        lesson texts, prebuilt PDFs, build script (npm run lessons:build), per-user lessons and questions (npm run lessons:personal)
   seeds/          question bank, parser, seed script
   utils/          time, level, logging
 tests/

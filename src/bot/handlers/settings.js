@@ -16,7 +16,7 @@ const stateOf = (enabled) => (enabled ? 'yoqilgan' : "o'chirilgan");
 
 async function settingsText(user, { daily, weekly }) {
   const selected = new Set(user.selectedCategories.map(String));
-  const names = (await getActiveCategories()).filter((c) => selected.has(String(c._id))).map((c) => escapeHtml(c.name));
+  const names = (await getActiveCategories(user.telegramId)).filter((c) => selected.has(String(c._id))).map((c) => escapeHtml(c.name));
   return (
     `<b>Sozlamalar</b>\n\nYo'nalishlar: ${names.join(', ') || 'tanlanmagan'}\n` +
     `Kundalik xabar (06:00): ${stateOf(daily)}\n` +

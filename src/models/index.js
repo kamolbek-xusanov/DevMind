@@ -8,5 +8,17 @@ const DailyDelivery = require('./DailyDelivery');
 const JobRun = require('./JobRun');
 const ProcessedUpdate = require('./ProcessedUpdate');
 const PersonalLesson = require('./PersonalLesson');
+const PersonalQuestion = require('./PersonalQuestion');
 
-module.exports = { User, Category, Topic, Question, TestSession, DailyDelivery, JobRun, ProcessedUpdate, PersonalLesson };
+module.exports = {
+  User,
+  Category,
+  Topic,
+  Question,
+  TestSession,
+  DailyDelivery,
+  JobRun,
+  ProcessedUpdate,
+  PersonalLesson,
+  PersonalQuestion,
+};

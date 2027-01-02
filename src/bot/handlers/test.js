@@ -5,6 +5,7 @@ const showCategoryPicker = require('./picker');
 const { prepareTest, getActiveCategories, getTestableCategories } = require('../../services/selectionService');
 const { hasLesson, sendLesson } = require('../../services/lessonService');
 const { listLessons, findLesson } = require('../../services/personalLessonService');
+const { hasOwnQuestions } = require('../../services/personalQuestionService');
 const config = require('../../config/env');
 const { dailySlot, examCycle } = require('../../utils/time');
 const format = require('../formatter');
@@ -166,7 +167,9 @@ async function offerLesson(ctx, categories, target) {
 
   // Shaxsiy darsi bor yo'nalishda umumiy PDF o'rniga o'sha darslar chiqadi
   const personal = await listLessons(ctx.from.id, categories.map((c) => c.slug));
-  const withLesson = categories.filter((c) => hasLesson(c) || personal.some((l) => l.categorySlug === c.slug));
+  // Testi shaxsiy savollardan bo'lsa, umumiy PDF umuman berilmaydi: unda o'rganilmagan mavzular bor
+  const shared = !(await hasOwnQuestions(ctx.from.id));
+  const withLesson = categories.filter((c) => (shared && hasLesson(c)) || personal.some((l) => l.categorySlug === c.slug));
   if (withLesson.length === 0) return beginTest(ctx, categories);
 
   if (categories.length > 1) {
@@ -206,7 +209,7 @@ async function showPractice(ctx) {
   await deliverPendingResults(ctx.api, { user: ctx.user._id });
   const open = await service.getOpenSession(ctx.user._id);
   if (open) return showOpenSession(ctx, open);
-  const categories = await getTestableCategories();
+  const categories = await getTestableCategories(ctx.from.id);
   if (categories.length === 0) return send(ctx.api, ctx.chat.id, "Hozircha testga tayyor yo'nalish yo'q.", keyboards.mainMenu);
   return send(
     ctx.api,
@@ -264,7 +267,8 @@ async function loadFresh(ctx) {
   return { session, index };
 }
 
-const findTestable = async (id) => (await getTestableCategories()).find((c) => String(c._id) === id);
+const findTestable = async (ctx) =>
+  (await getTestableCategories(ctx.from.id)).find((c) => String(c._id) === ctx.match[1]);
 
 function registerTestHandlers(bot) {
   bot.callbackQuery('daily:start', async (ctx) => {
@@ -285,16 +289,17 @@ function registerTestHandlers(bot) {
   bot.callbackQuery(/^pr:(all|[a-f0-9]{24})$/, async (ctx) => {
     await ack(ctx);
     if (ctx.match[1] === 'all') return offerLesson(ctx, await prepareTest(ctx.user), 'all');
-    const category = await findTestable(ctx.match[1]);
+    const category = await findTestable(ctx);
     if (!category) return showPractice(ctx); // yo'nalish yopilgan: yangi ro'yxat
     return offerLesson(ctx, [category], ctx.match[1]);
   });
 
   // Bir nechta yo'nalish tanlanganda bitta darslikni so'rash
   bot.callbackQuery(/^les:([a-f0-9]{24})$/, async (ctx) => {
-    const category = (await getActiveCategories()).find((c) => String(c._id) === ctx.match[1]);
+    const category = (await getActiveCategories(ctx.from.id)).find((c) => String(c._id) === ctx.match[1]);
     const personal = category ? await listLessons(ctx.from.id, [category.slug]) : [];
-    if (!category || (!hasLesson(category) && personal.length === 0)) {
+    const shared = category && hasLesson(category) && !(await hasOwnQuestions(ctx.from.id));
+    if (!shared && personal.length === 0) {
       return alert(ctx, "Bu yo'nalishning darsligi hozir yo'q.");
     }
     await ack(ctx);
@@ -329,7 +334,7 @@ function registerTestHandlers(bot) {
   bot.callbackQuery(/^go:(all|[a-f0-9]{24})$/, async (ctx) => {
     await ack(ctx);
     if (ctx.match[1] === 'all') return handleStartTest(ctx);
-    const category = await findTestable(ctx.match[1]);
+    const category = await findTestable(ctx);
     return category ? beginTest(ctx, [category]) : showPractice(ctx);
   });
 

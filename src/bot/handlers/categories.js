@@ -15,7 +15,7 @@ function registerCategoryHandlers(bot) {
     const selected = await service.toggleCategory(ctx.user._id, messageIdOf(ctx), ctx.match[1]);
     if (!selected) return replyStale(ctx);
 
-    const categories = await service.getActiveCategories();
+    const categories = await service.getActiveCategories(ctx.from.id);
     await ctx.answerCallbackQuery({ text: 'Saqlandi' });
     await ctx.editMessageReplyMarkup({ reply_markup: categoryKeyboard(categories, selected) });
   });

@@ -3,6 +3,7 @@
 const { TEST_SIZE, DAILY_WINDOW_MINUTES, SESSION_STATUS } = require('../config/constants');
 const { slotAt, dailySlot, examCycle } = require('../utils/time');
 const { countQuestions } = require('./selectionService');
+const { PersonalQuestion } = require('../models');
 const { getDailySession, getExamSession, getOpenSession, summarize } = require('./testService');
 const { runDelivery } = require('./deliveryService');
 
@@ -32,7 +33,7 @@ async function getInviteInfo(user, slot, hasQuestions) {
 // Bitta foydalanuvchi uchun hozirgi xabar ma'lumoti (admin panelidagi sinov xabari)
 async function previewInvite(user, timezone) {
   const slot = { ...dailySlot(new Date(), timezone), timezone };
-  return getInviteInfo(user, slot, (await countQuestions(user.selectedCategories)) >= TEST_SIZE);
+  return getInviteInfo(user, slot, (await countQuestions(user.selectedCategories, user.telegramId)) >= TEST_SIZE);
 }
 
 /**
@@ -49,12 +50,13 @@ async function runDaily({ send, now = new Date(), timezone, shouldStop, doneKey 
   const today = slotAt(now, timezone, 0).startedAt;
 
   const enough = new Map(); // yo'nalishlar to'plami -> savol yetarlimi
+  const owners = new Set(await PersonalQuestion.distinct('ownerId')); // ularda natija boshqacha, alohida eslab qolinadi
   async function prepare(user) {
     if (user.lastActiveAt >= today) return { skip: 'active' };
 
     const selected = user.selectedCategories || [];
-    const key = selected.map(String).sort().join();
-    if (!enough.has(key)) enough.set(key, (await countQuestions(selected)) >= TEST_SIZE);
+    const key = (owners.has(user.telegramId) ? `${user.telegramId}:` : '') + selected.map(String).sort().join();
+    if (!enough.has(key)) enough.set(key, (await countQuestions(selected, user.telegramId)) >= TEST_SIZE);
 
     const info = await getInviteInfo(user, slot, enough.get(key));
     // Kundalik test bajarilgan bo'lsa, xabar faqat bugun katta test ochilgan bo'lsa kerak
